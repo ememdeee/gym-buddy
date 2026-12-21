@@ -11,7 +11,6 @@ import { ROUTINES } from "../data/routines";
 import { wakeLockSupported } from "../platform/wakeLock";
 import { isStandalone } from "../platform/install";
 import { checkForUpdate } from "../platform/updates";
-import { SHORTCUT_NAME, startClockTimer } from "../platform/clockTimer";
 
 const ROUTINE_IDS = new Set(Object.values(ROUTINES).flatMap((r) => r.items.map((i) => i.exerciseId)));
 
@@ -127,45 +126,6 @@ export function SettingsScreen() {
           </div>
           <Switch on={st.keepScreenOn} onChange={(v) => set({ keepScreenOn: v })} label="Layar tetap menyala" />
         </div>
-      </section>
-
-      <section className="card">
-        <div className="h2">Timer Jam iPhone (opsional)</div>
-        <div className="small muted" style={{ marginTop: 4 }}>
-          Supaya tetap dapat tanda istirahat habis walau kamu buka app lain atau layar terkunci. Gym Buddy menyerahkan hitungan istirahat ke app Jam lewat Shortcut. Jalan offline, dan bunyi walau mode silent.
-        </div>
-        <div className="optgrid three">
-          {([["off", "Mati"], ["button", "Tombol"], ["auto", "Otomatis"]] as const).map(([v, l]) => (
-            <button key={v} className={`chip ${st.clockTimer === v ? "on" : ""}`} onClick={() => set({ clockTimer: v })}>{l}</button>
-          ))}
-        </div>
-        <div className="small muted" style={{ marginTop: 8 }}>
-          {st.clockTimer === "button"
-            ? "Di layar istirahat ada tombol \"Pasang timer di Jam iPhone\". Pakai kalau kamu mau buka app lain."
-            : st.clockTimer === "auto"
-              ? "Tiap kali kamu ketuk Simpan & Istirahat, timer Jam langsung dipasang. iPhone akan pindah sebentar ke app Shortcuts."
-              : "Mati: hanya timer di dalam Gym Buddy."}
-        </div>
-        {st.clockTimer !== "off" && (
-          <div className="card tip col small" style={{ marginTop: 12, gap: 6 }}>
-            <div className="bold strong">Sekali saja: buat Shortcut-nya</div>
-            <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-              <li>Buka app <b>Shortcuts</b>, ketuk <b>+</b>.</li>
-              <li>Ganti namanya persis jadi <b>{SHORTCUT_NAME}</b>.</li>
-              <li>Tambah aksi <b>Start Timer</b> (Mulai Pewaktu) dari app Jam.</li>
-              <li>Ketuk angka durasinya, pilih <b>Shortcut Input</b> (Input Pintasan), lalu satuannya <b>detik</b>.</li>
-              <li>Ketuk <b>Done</b>, lalu tes dengan tombol di bawah.</li>
-            </ol>
-            <div>Setelah timer dipasang, kembali ke Gym Buddy lewat tulisan <b>◀ Gym Buddy</b> di pojok kiri atas, atau dari Home Screen.</div>
-            <div>Kalau kamu ubah −15/+15 atau Lewati di Gym Buddy, timer di Jam tidak ikut berubah.</div>
-          </div>
-        )}
-        {st.clockTimer !== "off" && (
-          <button className="btn block white" style={{ marginTop: 10 }} onClick={() => startClockTimer(10)}>
-            <Icon name="timer" size={20} />
-            Tes timer 10 detik
-          </button>
-        )}
       </section>
 
       <section className="card">

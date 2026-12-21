@@ -18,7 +18,6 @@ import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
 import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
-import { startClockTimer } from "../platform/clockTimer";
 
 const CHEERS = ["Fokus teknik, napas teratur. Gas!", "Ayo! Pelan turun, kuat naik!", "Kamu pasti bisa!", "Satu rep lagi, satu rep lagi!", "Kontrol gerakannya, mantap!"];
 
@@ -280,14 +279,7 @@ export function SessionScreen({ id }: { id: string }) {
             onSave={(reps, rir) =>
               act(async () => {
                 const r = E.saveWorkSet(s, reps, rir, Date.now());
-                let next = r.session;
-                // Automatic Clock timer: open the Shortcut right from this tap.
-                if (!r.done && settings.clockTimer === "auto" && next.currentStep.phase === "rest" && next.currentStep.restTotalSec) {
-                  next = { ...next, currentStep: { ...next.currentStep, clockTimerStarted: true } };
-                  const save = commit(next, r.log, r.done);
-                  startClockTimer(next.currentStep.restTotalSec!);
-                  await save;
-                } else await commit(next, r.log, r.done);
+                await commit(r.session, r.log, r.done);
               })
             }
           />
@@ -332,24 +324,6 @@ export function SessionScreen({ id }: { id: string }) {
             </div>
           </div>
         </div>
-        {settings.clockTimer !== "off" &&
-          (s.currentStep.clockTimerStarted ? (
-            <div className="card small">
-              <b>Timer Jam iPhone jalan.</b> Kalau kamu ubah −15/+15 atau Lewati di sini, timer di Jam tidak ikut berubah.
-            </div>
-          ) : (
-            <button
-              className="btn block white"
-              onClick={() => {
-                const secs = Math.ceil(left);
-                void commit({ ...s, currentStep: { ...s.currentStep, clockTimerStarted: true } });
-                startClockTimer(secs);
-              }}
-            >
-              <Icon name="timer" size={20} />
-              Pasang timer di Jam iPhone ({fmtClock(left)})
-            </button>
-          ))}
         {sug ? (
           <div className="card tip col">
             <div className="bold strong">{sug.text}</div>

@@ -13,8 +13,6 @@ export interface Settings {
   soundOn: boolean;
   /** Timer sounds take over the audio session (pauses music, plays in silent mode). */
   beepOverMusic: boolean;
-  /** Rest alert through the iPhone Clock app (Shortcut): off, a button on the rest screen, or automatic. */
-  clockTimer: "off" | "button" | "auto";
   keepScreenOn: boolean;
   mascotName: string;
   lastBackupAt: string | null;
@@ -65,8 +63,6 @@ export interface Cursor {
   transitionNote?: string;
   /** Where the rest timer leads. */
   restNext?: "ready" | "intro";
-  /** The rest was handed to the iPhone Clock app. */
-  clockTimerStarted?: boolean;
   /** Set when the rest timer ran out, for the "Ayo set 3!" banner. */
   alertAt?: number;
 }
