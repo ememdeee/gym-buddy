@@ -37,6 +37,11 @@ describe("double progression (plan 9.7 example)", () => {
     expect(computeState([session(1, 20, [10, 10, 10], "3+")], bench)!.nextWeightKg).toBe(22.5);
   });
 
+  it("steps from the weight actually used (15 kg dumbbells + 2 kg = 17, not 18)", () => {
+    const incline = getExercise("incline-dumbbell-press");
+    expect(computeState([session(1, 15, [12, 12, 12], "1-2", 8, 12)], incline)!.nextWeightKg).toBe(17);
+  });
+
   it("pain never raises the weight", () => {
     expect(computeState([session(1, 50, [10, 10, 10], "1-2", 6, 10, true)], bench)!.nextWeightKg).toBe(50);
   });

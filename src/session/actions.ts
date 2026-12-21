@@ -62,7 +62,11 @@ export async function deleteSession(id: string): Promise<void> {
 export async function refreshSummary(id: string): Promise<void> {
   const s = await db.sessions.get(id);
   if (!s || s.status === "in_progress") return;
-  const { sessions, logs } = await loadAll();
+  const all = await loadAll();
+  // Only history up to this session, so "next session" matches what it was then.
+  const sessions = all.sessions.filter((x) => x.startedAt <= s.startedAt);
+  const ids = new Set(sessions.map((x) => x.id));
+  const logs = all.logs.filter((l) => ids.has(l.sessionId));
   const mine = logs.filter((l) => l.sessionId === id);
   const before = computeStates(sessions, logs, id);
   const after = computeStates(sessions, logs);

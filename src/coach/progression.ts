@@ -55,21 +55,22 @@ export function effectiveRepMax(repMax: number, weightKg: number | null, ex: Exe
 }
 
 /** Signed step: for assisted machines "harder" means less help. */
+/**
+ * Steps are counted from the weight the user actually used, not from a fixed
+ * grid: 15 kg dumbbells + one 2 kg step = 17 kg, never 18.
+ */
 function harder(weight: number, steps: number, ex: Exercise): number {
   const delta = steps * ex.weightIncrementKg;
   const next = ex.assisted ? weight - delta : weight + delta;
-  return Math.max(0, roundTo(next, ex.weightIncrementKg));
+  return Math.max(0, roundTo(next, 0.25));
 }
 
+/** About pct lighter (or more help), in whole steps from the current weight, at least one step. */
 function easierByPct(weight: number, pct: number, ex: Exercise): number {
   const inc = ex.weightIncrementKg;
-  if (ex.assisted) {
-    const more = roundTo(weight * (1 + pct), inc);
-    return more > weight ? more : weight + inc;
-  }
-  let next = roundTo(weight * (1 - pct), inc);
-  if (next >= weight) next = weight - inc;
-  return Math.max(0, roundTo(next, inc));
+  const steps = Math.max(1, Math.round((weight * pct) / inc));
+  const next = ex.assisted ? weight + steps * inc : weight - steps * inc;
+  return Math.max(0, roundTo(next, 0.25));
 }
 
 
@@ -164,12 +165,7 @@ export function applyLayoff(state: ExerciseState, now: Date, ex: Exercise): { we
   const days = Math.floor((now.getTime() - new Date(state.lastPerformedAt).getTime()) / 86_400_000);
   if (days <= 14) return { weightKg: state.nextWeightKg };
   const factor = days > 30 ? 0.8 : 0.9;
-  let w: number;
-  if (ex.assisted) {
-    w = roundTo(state.nextWeightKg + (days > 30 ? 2 : 1) * ex.weightIncrementKg, ex.weightIncrementKg);
-  } else {
-    w = roundTo(state.nextWeightKg * factor, ex.weightIncrementKg);
-  }
+  const w = easierByPct(state.nextWeightKg, 1 - factor, ex);
   return { weightKg: w, reason: `Udah ${days} hari nggak latihan ini, beban aku turunin dikit biar enak lagi.` };
 }
 

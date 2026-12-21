@@ -11,6 +11,7 @@ import { DAY_TITLE } from "../data/routines";
 import { EXERCISES } from "../data/exercises";
 import { fmtKg } from "../coach/progression";
 import { deleteSession, refreshSummary } from "../session/actions";
+import { SummaryView } from "./Session";
 
 export function SessionDetail({ id }: { id: string }) {
   const data = useLiveQuery(async () => {
@@ -19,6 +20,7 @@ export function SessionDetail({ id }: { id: string }) {
   }, [id]);
   const [edit, setEdit] = useState<SetLog | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
 
   if (!data) return <div className="screen" />;
   const { s, logs } = data;
@@ -29,6 +31,10 @@ export function SessionDetail({ id }: { id: string }) {
         <div className="h2">Sesi tidak ditemukan.</div>
       </main>
     );
+  }
+
+  if (showSummary && s.summary) {
+    return <SummaryView s={s} fromHistory onDone={() => setShowSummary(false)} />;
   }
 
   // Group sets by exercise, in the order they were done.
@@ -62,6 +68,18 @@ export function SessionDetail({ id }: { id: string }) {
           <div className="card grow center"><div className="h2 tabnum">{fmtKg(s.summary.volumeKg)}</div><div className="tiny bold muted">kg volume</div></div>
           <div className="card grow center"><div className="h2 tabnum">{s.summary.setsDone}/{s.summary.setsPlanned}</div><div className="tiny bold muted">set</div></div>
         </div>
+      )}
+      {s.summary && (
+        <button
+          className="btn block white"
+          onClick={async () => {
+            await refreshSummary(id);
+            setShowSummary(true);
+          }}
+        >
+          <Icon name="trophy" size={18} />
+          Lihat ringkasan
+        </button>
       )}
       {s.notes && <div className="card tip small">{s.notes}</div>}
 

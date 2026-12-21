@@ -6,6 +6,7 @@ import { getExercise } from "../data/exercises";
 import { DAY_TITLE } from "../data/routines";
 import { MUSCLE_LABEL } from "../data/muscles";
 import { go } from "../app/router";
+import { longDate } from "../app/format";
 import { Buddy } from "../components/Buddy";
 import { Icon } from "../components/Icon";
 import { Progress, RepStepper, Sheet, TimerRing, WeightStepper, fmtClock, useNow } from "../components/ui";
@@ -628,7 +629,7 @@ function SwapSheet({ s, onClose, onSwap }: { s: Session; onClose: () => void; on
   );
 }
 
-function SummaryView({ s, onDone }: { s: Session; onDone: () => void }) {
+export function SummaryView({ s, onDone, fromHistory }: { s: Session; onDone: () => void; fromHistory?: boolean }) {
   const [notes, setNotes] = useState(s.notes ?? "");
   const sum = s.summary;
   const save = async () => {
@@ -641,7 +642,13 @@ function SummaryView({ s, onDone }: { s: Session; onDone: () => void }) {
       <div className="col center" style={{ alignItems: "center", gap: 6, marginTop: 10 }}>
         <Buddy mood={done ? "celebrate" : "idle"} size={150} />
         <div className="title">{done ? `Selamat! ${DAY_TITLE[s.dayType]} selesai.` : `${DAY_TITLE[s.dayType]} diakhiri.`}</div>
-        <div className="muted bold">{done ? "Kerja bagus hari ini." : "Kurang dari setengah set dikerjakan, tapi semua set tetap tersimpan."}</div>
+        <div className="muted bold">
+          {fromHistory
+            ? longDate(new Date(s.startedAt))
+            : done
+              ? "Kerja bagus hari ini."
+              : "Kurang dari setengah set dikerjakan, tapi semua set tetap tersimpan."}
+        </div>
       </div>
       {sum && (
         <>
@@ -682,7 +689,7 @@ function SummaryView({ s, onDone }: { s: Session; onDone: () => void }) {
           onDone();
         }}
       >
-        Selesai
+        {fromHistory ? "Tutup" : "Selesai"}
       </button>
     </main>
   );
