@@ -1,6 +1,8 @@
-# Gym Buddy — Rencana Aplikasi (v0.3, siap disetujui)
+# Gym Buddy — Rencana Aplikasi (v0.4, siap disetujui)
 
 > Status: **Semua pertanyaan sudah terjawab, tinggal persetujuan akhirmu.** Belum ada kode yang ditulis. Development baru mulai setelah kamu bilang rencana ini final.
+>
+> **Perubahan v0.4 (21 Des 2026, dari review):** volume resep dinaikkan + set bonus adaptif dari frekuensi asli; tanda "Berat" diganti sisa rep (RIR); isi rep dari sesi lalu dan wajib tap Simpan; tombol Sakit/nyeri + pengganti untuk semua latihan; tips aman bench/squat sendirian; profil opsional, deload, pemanasan umum, check-in di luar gym, review mingguan, mode waktu mepet, kesalahan umum per gerakan, rentang 20 rep untuk latihan kecil; uji 2 minggu di gym sebelum polish visual. Ringkasan lengkap di bagian 15.
 >
 > **Perubahan v0.3 (21 Des 2026):** tujuan latihan = badan lebih besar (hipertrofi) dengan prioritas upper back; Pull versi fokus upper back dipakai, dengan pengganti otomatis untuk 2 latihan yang alatnya belum dicek; Face Pull 2 × 15 ditambahkan di akhir Push; nama maskot **Buddy**.
 >
@@ -221,7 +223,8 @@ Ini bagian paling penting untuk dipahami sebelum build, karena Safari di iPhone 
     "settings": { "...": "..." },
     "sessions": [ "..." ],
     "setLogs": [ "..." ],
-    "exerciseStates": [ "..." ]
+    "exerciseStates": [ "..." ],
+    "bodyCheckins": [ "..." ]
   }
 }
 ```
@@ -258,8 +261,11 @@ interface Exercise {
   name: string;               // "Barbell Bench Press"
   descriptionId: string;      // penjelasan singkat (Bahasa Indonesia)
   cues: string[];             // 2–4 tips teknik singkat
+  commonMistakes: string[];   // 2–3 kesalahan umum (mis. "pantat terangkat dari bangku")
+  safetyNotes?: string[];     // khusus bench & squat: tips aman latihan sendirian
+  minRir?: number;            // bench & squat = 1: app tidak menyarankan sampai gagal total
   primaryMuscles: string[];   // ["chest"]
-  secondaryMuscles: string[]; // ["triceps", "front delts"]
+  secondaryMuscles: string[]; // ["triceps", "front delts"] (dihitung 0,5 set untuk volume)
   equipment: Equipment;
   category: "compound" | "isolation";
   weightIncrementKg: number;  // kenaikan beban terkecil, mis. 2.5
@@ -278,7 +284,7 @@ interface RoutineItem {
   restSec: number;
   warmupSets?: number;        // set pemanasan otomatis (tidak dihitung progres)
   supersetGroup?: string;     // untuk superset (tidak dipakai di v1, tapi didukung)
-  alternativeExerciseIds?: string[]; // pengganti kalau alat tidak ada, lihat 7.5
+  alternativeExerciseIds?: string[]; // pengganti (alat tidak ada atau nyeri), lihat 7.6
 }
 
 interface Routine {
@@ -301,7 +307,10 @@ interface Routine {
 | `dayPriority` | DayType[] | default `["pull", "push", "legs"]` (upper back duluan), lihat bagian 8 |
 | `weekStartsOn` | `"monday"` | minggu dihitung Senin–Minggu |
 | `resetGapDays` | number | default 7: absen selama ini → rotasi mulai lagi dari awal |
-| `exerciseSwaps` | Record<string, string> | pengganti alat yang dijadikan default, lihat 7.5 |
+| `exerciseSwaps` | Record<string, string> | pengganti alat yang dijadikan default, lihat 7.6 |
+| `profile` | object | profil awal opsional: pengalaman, berat badan, perkiraan hari latihan, waktu per sesi, riwayat cedera (bagian 11.1) |
+| `lastDeloadAt` | string \| null | bagian 9.6 |
+| `deloadUntil` | string \| null | minggu deload sedang berjalan |
 | `restMultiplier` | number | 1.0 = sesuai resep; bisa dibuat lebih pendek/panjang |
 | `soundOn` | boolean | |
 | `playThroughSilent` | boolean | |
@@ -320,6 +329,7 @@ interface Routine {
 | `recommendedDayType` | DayType | yang direkomendasikan coach saat itu |
 | `routineVersion` | number | versi resep saat sesi |
 | `status` | `"in_progress" \| "completed" \| "abandoned"` | |
+| `mode` | `"normal" \| "short" \| "deload"` | mode waktu mepet (7.8) atau deload (9.6) |
 | `startedAt` / `endedAt` | string | |
 | `currentStep` | object | posisi terakhir (latihan ke berapa, set ke berapa, fase) untuk lanjut sesi |
 | `notes` | string | catatan opsional di akhir |
@@ -338,10 +348,23 @@ interface Routine {
 | `weightKg` | number | yang benar-benar dipakai |
 | `targetRepMin` / `targetRepMax` | number | |
 | `reps` | number | repetisi yang berhasil |
-| `feel` | `"easy" \| "ok" \| "hard"` \| null | opsional, satu ketukan |
+| `rir` | `"0" \| "1-2" \| "3+"` | sisa rep ("Masih kuat berapa rep lagi?"), wajib dipilih |
+| `pain` | boolean | ditandai lewat tombol Sakit/nyeri (bagian 10.4) |
+| `isBonus` | boolean | set bonus dari volume adaptif (bagian 8.5) |
 | `workStartedAt` / `workEndedAt` | string | |
 | `restPlannedSec` / `restActualSec` | number | |
 | `skipped` | boolean | |
+
+**`bodyCheckins`** (check-in mingguan di luar gym, bagian 11.13; semua kolom opsional)
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id` | uuid | |
+| `date` | string | |
+| `bodyweightKg` | number \| null | |
+| `waistCm`, `chestCm`, `armCm` | number \| null | lingkar tubuh, disarankan sebulan sekali |
+| `sleep` | `"<6" \| "6-7" \| "7-8" \| "8+"` \| null | rata-rata jam tidur seminggu |
+| `protein` | `"most" \| "some" \| "rarely"` \| null | seberapa sering target protein tercapai |
 
 **`exerciseStates`** (status progres per latihan, dihitung ulang setelah tiap sesi)
 
@@ -365,98 +388,107 @@ interface Routine {
 
 ### 7.1 Tetap atau berganti-ganti?
 
-**Pendapatku: setuju dengan kamu, resep tetap lebih baik.** Alasannya:
+Resep **tetap** (sesuai keinginanmu). Progres beban paling mudah diukur kalau latihannya sama, dan kamu tidak perlu mikir di gym. Resep dievaluasi tiap 8–12 minggu; kalau diubah, `routineVersion` naik dan riwayat lama tetap aman.
 
-- Progres beban (progressive overload) paling mudah diukur kalau latihannya sama. Kamu bisa lihat jelas "minggu lalu 60 kg, sekarang 62,5 kg".
-- Tidak perlu mikir di gym, tinggal ikuti.
-- Variasi yang terlalu sering justru memperlambat progres untuk kebanyakan orang.
+### 7.2 Resep v0.4 (tujuan: badan lebih besar, prioritas upper back)
 
-**💡 Saran tambahan (opsional, fase nanti):**
+**Perubahan v0.4 dari review:** volume dinaikkan untuk otot yang tadinya cuma 3 set (lats, bisep, bahu samping), dada dapat cable fly, hamstring dapat 1 set tambahan, latihan kecil (lateral raise, rear delt, face pull) memakai rentang sampai 20 rep. Setiap latihan sekarang punya **pengganti** (untuk alat penuh/tidak ada, atau kalau terasa nyeri).
 
-- **Tombol "Ganti alat"** untuk semua latihan kalau alatnya sedang dipakai orang (misalnya bench press penuh → Dumbbell Bench Press). Di versi 1 sudah ada untuk 2 latihan Pull (lihat 7.5); fase nanti diperluas ke semua latihan.
-- Evaluasi resep tiap 8–12 minggu. Kalau mau ganti, versinya naik (`routineVersion`) dan riwayat lama tetap aman.
+Durasi normal sekitar **60–70 menit** termasuk pemanasan. Ada **mode waktu mepet ~35 menit** (bagian 7.8).
 
-### 7.2 Resep usulan
+#### Push Day (dada, bahu, trisep) — 21 set
 
-Durasi target sekitar **55–70 menit** per sesi. Format: set × repetisi, istirahat.
-Ini resep PPL untuk tingkat pemula–menengah, dengan Pull difokuskan ke upper back. **Alat sudah kamu cek (21 Des 2026): semua latihan di resep v0.1 bisa dikerjakan di gym-mu.** Lateral raise pakai dumbbell, lat pulldown pakai mesin. Asumsi: tidak ada cedera yang perlu dihindari.
-
-#### Push Day (dada, bahu, trisep)
-
-| # | Latihan | Set × Rep | Istirahat | Catatan |
+| # | Latihan | Set × Rep | Istirahat | Pengganti |
 |---|---|---|---|---|
-| 1 | Barbell Bench Press | 3 × 6–10 | 120 dtk | + 2 set pemanasan otomatis |
-| 2 | Incline Dumbbell Press | 3 × 8–12 | 90 dtk | |
-| 3 | Seated Dumbbell Shoulder Press | 3 × 8–12 | 90 dtk | |
-| 4 | Dumbbell Lateral Raise | 3 × 12–15 | 60 dtk | |
-| 5 | Triceps Rope Pushdown | 3 × 10–15 | 60 dtk | |
-| 6 | Overhead Cable Triceps Extension | 2 × 10–15 | 60 dtk | |
-| 7 | Face Pull | 2 × 15 | 60 dtk | tambahan upper back + menyeimbangkan bahu setelah gerakan dorong |
+| 1 | Barbell Bench Press | 3 × 6–10 | 150 dtk | Dumbbell Bench Press |
+| 2 | Incline Dumbbell Press | 3 × 8–12 | 90 dtk | Incline Machine Press |
+| 3 | Seated Dumbbell Shoulder Press | 2 × 8–12 | 90 dtk | Machine Shoulder Press |
+| 4 | Dumbbell Lateral Raise | 4 × 12–20 | 60 dtk | Cable Lateral Raise |
+| 5 | Cable Fly | 2 × 12–15 | 60 dtk | Pec Deck |
+| 6 | Triceps Rope Pushdown | 3 × 10–15 | 60 dtk | Straight-Bar Pushdown |
+| 7 | Overhead Cable Triceps Extension | 2 × 10–15 | 60 dtk | Dumbbell Overhead Extension |
+| 8 | Face Pull | 2 × 12–20 | 60 dtk | Band Pull-Apart |
 
-#### Pull Day (punggung, bahu belakang, bisep) — fokus upper back
+#### Pull Day (punggung, bahu belakang, bisep) — fokus upper back — 21 set
 
-**Keputusan v0.3:** targetmu badan lebih besar dengan upper back sebagai prioritas, jadi Pull memakai versi fokus upper back. Latihan punggung atas (rhomboid, trapezius tengah, bahu belakang) dikerjakan **paling awal saat tenaga masih penuh**, dan volumenya ditambah. Dua latihan yang alatnya belum kamu cek punya **pengganti otomatis** (lihat 7.5).
+| # | Latihan | Set × Rep | Istirahat | Pengganti |
+|---|---|---|---|---|
+| 1 | Chest-Supported Row | 3 × 8–12 | 120 dtk | One-Arm Dumbbell Row |
+| 2 | Lat Pulldown (mesin) | 4 × 8–12 | 90 dtk | Assisted Pull-up |
+| 3 | Wide-Grip Seated Cable Row | 3 × 10–12 | 90 dtk | Machine Row |
+| 4 | Reverse Pec Deck | 3 × 12–20 | 60 dtk | Bent-Over Dumbbell Rear Delt Fly |
+| 5 | Face Pull | 3 × 12–20 | 60 dtk | Band Pull-Apart |
+| 6 | EZ-Bar Curl | 3 × 8–12 | 60 dtk | Dumbbell Curl |
+| 7 | Hammer Curl | 2 × 10–15 | 60 dtk | Cable Rope Curl |
 
-| # | Latihan | Set × Rep | Istirahat | Catatan | Pengganti kalau alat tidak ada |
-|---|---|---|---|---|---|
-| 1 | Chest-Supported Row (mesin, T-bar, atau dumbbell di bangku miring) | 3 × 8–12 | 120 dtk | + 1 set pemanasan. Dada ditopang, jadi punggung bawah tidak capek dan upper back yang kerja | One-Arm Dumbbell Row (3 × 8–12 per sisi) |
-| 2 | Lat Pulldown (mesin) | 3 × 8–12 | 90 dtk | lebar punggung (lats) | |
-| 3 | Wide-Grip Seated Cable Row | 3 × 10–12 | 90 dtk | siku melebar ke samping, tarik ke dada atas | |
-| 4 | Reverse Pec Deck (Rear Delt Fly) | 3 × 12–15 | 60 dtk | bahu belakang | Bent-Over Dumbbell Rear Delt Fly |
-| 5 | Face Pull | 3 × 12–15 | 60 dtk | bahu belakang + kesehatan bahu | |
-| 6 | EZ-Bar Curl | 3 × 8–12 | 60 dtk | bisep | |
+#### Leg Day (kaki, bokong, betis) — 18 set
 
-Hasilnya: **12 set langsung untuk upper back per sesi Pull** (sebelumnya 9), plus 3 set lats.
+| # | Latihan | Set × Rep | Istirahat | Pengganti |
+|---|---|---|---|---|
+| 1 | Barbell Back Squat | 3 × 6–10 | 150 dtk | Hack Squat / Smith Machine Squat |
+| 2 | Romanian Deadlift | 3 × 8–10 | 120 dtk | Dumbbell Romanian Deadlift |
+| 3 | Leg Press | 3 × 10–12 | 90 dtk | Goblet Squat |
+| 4 | Seated / Lying Leg Curl | 4 × 10–15 | 60 dtk | (jenis leg curl yang lain) |
+| 5 | Leg Extension | 2 × 12–15 | 60 dtk | Bulgarian Split Squat |
+| 6 | Standing Calf Raise | 3 × 10–15 | 60 dtk | Seated Calf Raise |
 
-<details>
-<summary>Resep Pull v0.1 (pembanding)</summary>
+Pengganti dipilih yang alatnya umum. Yang belum kamu cek: alat Chest-Supported Row dan mesin Reverse Pec Deck; kalau tidak ada, app langsung pakai penggantinya.
 
-| # | Latihan | Set × Rep | Istirahat |
+### 7.3 Volume per minggu (jawaban untuk poin "volume kurang")
+
+Patokan umum hipertrofi: **sekitar 10 set atau lebih per otot per minggu**. Hitungan set langsung per putaran (Push + Pull + Legs masing-masing sekali):
+
+| Otot | Set per putaran (v0.3 → v0.4) | 3 sesi/minggu (1 putaran) | 6 sesi/minggu (2 putaran) |
 |---|---|---|---|
-| 1 | Lat Pulldown (atau Pull-up) | 3 × 8–12 | 90 dtk |
-| 2 | Barbell Row | 3 × 6–10 | 120 dtk |
-| 3 | Seated Cable Row | 3 × 10–12 | 90 dtk |
-| 4 | Face Pull | 3 × 12–15 | 60 dtk |
-| 5 | EZ-Bar Curl | 3 × 8–12 | 60 dtk |
-| 6 | Hammer Curl | 2 × 10–12 | 60 dtk |
+| Upper back | 14 → 14 | 14 ✅ | 28 ✅ |
+| Dada | 6 → **8** | 8 (+ bantuan dari shoulder press) | 16 ✅ |
+| Quads | 8 → 8 | 8 | 16 ✅ |
+| Hamstring | 6 → **7** | 7 | 14 ✅ |
+| Lats | 3 → **4** (+ bantuan dari 6 set row) | ±7 | ±14 ✅ |
+| Bisep | 3 → **5** (+ bantuan dari row dan pulldown) | ±8 | ±16 ✅ |
+| Trisep | 5 → 5 (+ bantuan dari bench dan incline) | ±8 | ±16 ✅ |
+| Bahu samping | 3 → **4** | 4 | 8 |
 
-</details>
+Kesimpulan jujur: **PPL paling pas kalau kamu latihan 4–6x seminggu.** Kalau cuma 3x seminggu, upper back tetap aman, tapi beberapa otot berada di sekitar 7–9 set. Karena kamu tidak mau menetapkan frekuensi di depan, app menyelesaikannya secara **adaptif** (bagian 8.5): app membaca frekuensimu yang sebenarnya, menambah **set bonus** untuk otot yang kurang, dan review mingguan memberi tahu kalau satu sesi tambahan akan membantu.
 
-**Keputusan v0.3:** **Face Pull 2 × 15** ditambahkan di akhir Push Day (sekitar 4 menit). Total upper back langsung per putaran Push–Pull–Legs jadi **14 set**, dan kalau Pull kebagian 2x seminggu bisa lebih dari 25 set.
+### 7.4 Waktu istirahat
 
-#### Leg Day (kaki, bokong, betis)
+60 detik untuk latihan isolasi, **90–150 detik untuk latihan berat** (bench, squat, row), karena istirahat lebih panjang di latihan compound menghasilkan repetisi lebih banyak. Di Pengaturan ada pengali istirahat global.
 
-| # | Latihan | Set × Rep | Istirahat | Catatan |
-|---|---|---|---|---|
-| 1 | Barbell Back Squat | 3 × 6–10 | 150 dtk | + 2 set pemanasan |
-| 2 | Romanian Deadlift | 3 × 8–10 | 120 dtk | |
-| 3 | Leg Press | 3 × 10–12 | 90 dtk | |
-| 4 | Seated / Lying Leg Curl | 3 × 10–15 | 60 dtk | |
-| 5 | Leg Extension | 2 × 12–15 | 60 dtk | |
-| 6 | Standing Calf Raise | 3 × 10–15 | 60 dtk | |
+### 7.5 Pemanasan
 
-### 7.3 Soal waktu istirahat
+- **Pemanasan umum 5 menit** di awal setiap sesi (sepeda statis, rowing, atau jalan cepat di treadmill), muncul sebagai satu layar dengan timer yang bisa di-skip.
+- **Set pemanasan otomatis** untuk latihan berat pertama dan RDL:
+  - Bench Press, Squat: 2 set (50% × 8, 75% × 4)
+  - Chest-Supported Row, Romanian Deadlift: 1 set (60% × 6)
+- Set pemanasan ditandai beda, tidak dihitung untuk progres, dan bisa di-skip. Kalau latihan baru pertama kali (belum ada beban kerja), app tidak menghitung pemanasan; coach cuma mengingatkan "pemanasan ringan dulu ya".
 
-Kamu menyebut 60 detik. **💡 Saran:** pakai 60 detik untuk latihan isolasi (lateral raise, curl, pushdown), tapi **90–150 detik untuk latihan berat** (bench, squat, row). Penelitian menunjukkan istirahat lebih panjang di latihan compound menghasilkan repetisi lebih banyak dan progres lebih baik. Waktu istirahat ada di resep per latihan, dan di Pengaturan bisa dibuat lebih pendek/panjang secara global.
+### 7.6 Pengganti latihan (versi 1)
 
-### 7.4 Set pemanasan
+- Semua latihan punya pengganti (`alternativeExerciseIds`), terlihat sebagai tombol **"Ganti"** di layar Intro Latihan.
+- Dipakai untuk dua hal: **alat tidak ada / penuh**, dan **nyeri** (bagian 10.4).
+- Pengganti berlaku **untuk sesi itu saja**. Kalau dipilih 2 sesi berturut-turut, app bertanya sekali apakah mau dijadikan default (disimpan di `settings.exerciseSwaps`, bisa dikembalikan di Pengaturan).
+- Beban dan progres pengganti dihitung **terpisah**. Pertama kali dikerjakan, beban diminta diisi seperti latihan baru (bagian 9.5).
 
-Untuk latihan pertama yang berat, app otomatis menambahkan set pemanasan, misalnya:
-- Pemanasan 1: 50% beban kerja × 8 rep
-- Pemanasan 2: 75% beban kerja × 4 rep
+### 7.7 Keamanan saat latihan sendirian (bench dan squat)
 
-Set pemanasan ditandai beda, tidak dihitung untuk progres, dan bisa di-skip. Kalau latihannya baru pertama kali (belum ada beban kerja), app tidak menghitung pemanasan; coach cuma mengingatkan "pemanasan ringan dulu ya".
+Ditampilkan di layar Intro Latihan untuk Bench Press dan Squat:
+- **Squat:** lakukan di dalam squat rack dengan **safety bar/pin** dipasang sedikit di bawah posisi terendahmu.
+- **Bench:** pakai rack dengan safety arm, atau minta spotter untuk set berat. Kalau benar-benar sendiri tanpa safety, jangan pasang klip supaya pelat bisa dimiringkan dan dilepas kalau terjebak, atau pakai Dumbbell Bench Press.
+- **Target "sisa rep" untuk bench dan squat minimal 1–2** (jangan sampai gagal total), app tidak menyarankan 0 sisa rep untuk dua latihan ini.
 
-### 7.5 Pengganti alat (versi 1)
+### 7.8 Mode waktu mepet (~35 menit)
 
-- Latihan yang punya `alternativeExerciseIds` menampilkan tombol kecil **"Alat tidak ada / penuh? Ganti"** di layar Intro Latihan.
-- Kalau ditekan, latihan diganti dengan penggantinya **untuk sesi itu saja**. Coach bilang: "Oke, kita pakai One-Arm Dumbbell Row hari ini."
-- Kalau kamu pilih pengganti **2 sesi berturut-turut**, app bertanya sekali: "Mau pakai One-Arm Dumbbell Row terus?" Kalau ya, pengganti itu jadi default (disimpan di `settings.exerciseSwaps`), dan bisa dikembalikan di Pengaturan.
-- Beban dan progres pengganti dihitung **terpisah** (latihan beda, beban beda). Pertama kali dikerjakan, beban diminta diisi seperti latihan baru (bagian 9.5).
+- Pilihan di layar Pratinjau Sesi: **"Waktu mepet"**.
+- Isinya: **4 latihan pertama** (yang memang paling penting di tiap hari), maksimal 2–3 set kerja, istirahat × 0,75, tanpa set bonus.
+  - Push: Bench, Incline DB, Shoulder Press, Lateral Raise
+  - Pull: Chest-Supported Row, Lat Pulldown, Wide-Grip Row, Reverse Pec Deck (semua untuk punggung)
+  - Legs: Squat, RDL, Leg Press, Leg Curl
+- Latihan yang dilewati tidak dihitung gagal; progresnya tidak berubah.
 
-### 7.6 Tujuan latihan: badan lebih besar
+### 7.9 Tujuan: badan lebih besar
 
-Semua resep memakai rentang repetisi hipertrofi (6–15 rep), 2–3 set kerja per latihan, dan set dikerjakan sampai tersisa sekitar 1–2 repetisi lagi sebelum gagal. Double progression di bagian 9 memastikan beban terus naik pelan-pelan, yang jadi pendorong utama otot membesar.
+Semua resep memakai rentang repetisi hipertrofi (6–20 rep), dikerjakan sampai tersisa sekitar 1–2 repetisi sebelum gagal (bagian 9). Di luar gym, otot juga butuh makan, protein, dan tidur yang cukup, jadi app punya check-in mingguan sederhana (bagian 11.13).
 
 ---
 
@@ -523,6 +555,32 @@ Dengan aturan ini, kalau kamu latihan 4–6x seminggu, **Pull otomatis kebagian 
 - Dua pilihan lain tetap bisa dipilih bebas, dengan info "terakhir: 2 hari lalu".
 - Kalau kamu pilih yang bukan rekomendasi, tidak ada omelan; coach cuma bilang "Oke, gas!".
 
+### 8.5 Volume adaptif dan set bonus (jawaban untuk "frekuensi tidak ditetapkan")
+
+App tidak bertanya "berapa hari seminggu" sebagai syarat. Frekuensi dibaca dari data:
+
+```
+frekuensi   = jumlah sesiValid 14 hari terakhir / 2        (sesi per minggu)
+              (2 minggu pertama, belum ada data: pakai jawaban opsional di profil,
+               kalau dilewati dianggap 4)
+
+volume(otot) = jumlah set kerja 7 hari terakhir
+               × 1   untuk otot utama latihan itu
+               × 0,5 untuk otot pembantu (misalnya trisep di bench press)
+
+target(otot) = 10 set per minggu, upper back 14
+```
+
+**Set bonus** (hanya kalau frekuensi < 5 sesi per minggu):
+- Saat sesi dimulai, app memperkirakan volume mingguan tiap otot hari itu = volume per putaran × (frekuensi ÷ 3).
+- Untuk otot yang perkiraannya di bawah target, latihan isolasi untuk otot itu dapat **+1 set** (contoh: Lateral Raise 4 → 5, Hammer Curl 2 → 3).
+- Batas: maksimal +1 set per latihan dan **+4 set per sesi** (sekitar +8 menit). Tidak ada set bonus di mode waktu mepet atau minggu deload.
+- Di layar Pratinjau Sesi terlihat: "Set bonus +1 di Lateral Raise (bahu samping kurang minggu ini)". Kamu bisa matikan per sesi.
+
+**Review mingguan** (bagian 11.13) memberi tahu otot mana yang di bawah target dan, kalau perlu, menyarankan "minggu ini coba tambah satu sesi Push".
+
+**💡 Catatan:** kalau ternyata kamu konsisten cuma 3x seminggu selama berbulan-bulan, program **Full Body 3 hari** sebenarnya lebih efisien daripada PPL. Itu bisa jadi mode tambahan setelah versi 1, tanpa mengubah data.
+
 ---
 
 ## 9. Logika coach: rekomendasi beban
@@ -537,17 +595,23 @@ Metode paling umum dan aman untuk latihan beban rentang repetisi:
 
 ### 9.2 Aturan lengkap (setelah setiap sesi, per latihan)
 
-Ambil semua set kerja (bukan pemanasan) latihan itu di sesi terakhir:
+Ambil semua set kerja (bukan pemanasan) latihan itu di sesi terakhir. Setiap set punya **reps** dan **sisa rep (RIR)**: jawaban untuk "Masih kuat berapa rep lagi?" → `0`, `1–2`, atau `3+`.
+
+**Perubahan v0.4:** tanda "Berat" yang menahan beban **dihapus**. Latihan hipertrofi memang harus terasa berat, jadi rasa berat bukan alasan untuk menahan beban. Yang dipakai sekarang RIR.
 
 ```
 semuaMaks   = setiap set reps >= repMax
 adaGagal    = ada set reps < repMin
-semuaBerat  = semua set ditandai "hard"
+semuaMudah  = setiap set RIR "3+"
+adaNyeri    = ada set ditandai nyeri (bagian 10.4)
 
-kalau semuaMaks dan tidak semuaBerat:
+kalau adaNyeri:
+    next = beban (tidak pernah naik)       → "Tadi ada nyeri, beban tidak aku naikkan"
+kalau semuaMaks dan semuaMudah:
+    next = beban + 2 × increment            → "Kebanyakan sisa tenaga, naik 2 langkah"
+    (dibatasi maksimal +10% dari beban)
+kalau semuaMaks:
     next = beban + increment                → "Naik! Semua set capai {repMax} rep"
-kalau semuaMaks dan semuaBerat:
-    next = beban                            → "Tahan dulu, tadi terasa berat"
 kalau adaGagal:
     failStreak += 1
     kalau failStreak >= 2:
@@ -558,6 +622,8 @@ kalau adaGagal:
 selain itu (di tengah rentang):
     next = beban, failStreak = 0            → "Tambah repetisi dulu"
 ```
+
+**Latihan kecil dengan lompatan beban besar** (lateral raise, rear delt fly, face pull): naik 2 kg di dumbbell 6 kg itu +33%. Karena itu latihan ini memakai rentang **12–20 rep**, dan beban baru naik setelah semua set mencapai 20. Aturan umumnya: kalau satu langkah kenaikan lebih dari 10% beban saat ini, rentang rep atas otomatis dinaikkan sampai 20.
 
 **Kalau lama tidak latihan** (dihitung saat sesi dimulai):
 - Lebih dari 14 hari sejak latihan itu terakhir dikerjakan → rekomendasi × 0.9
@@ -576,8 +642,8 @@ selain itu (di tengah rentang):
 
 Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
 
-- Set pertama reps **lebih dari repMax + 2** → saran "Kayaknya kurang berat, naik {increment} kg untuk set berikutnya?"
-- Set mana pun reps **kurang dari repMin** → saran "Turunkan 5–10% untuk set berikutnya?"
+- Set pertama reps **≥ repMax** dan RIR **3+** → saran "Kayaknya kurang berat, naik {increment} kg untuk set berikutnya?"
+- Set mana pun reps **kurang dari repMin** dengan RIR **0** → saran "Turunkan 5–10% untuk set berikutnya?"
 - Saran ini muncul sebagai tombol di layar istirahat: **[Pakai saran]** atau **[Tetap]**.
 
 ### 9.4 Kalau kamu ubah beban sendiri
@@ -598,7 +664,22 @@ Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
 - **Mulai sesi berikutnya**, rekomendasi dihitung dengan aturan di 9.2 dari data asli itu. Kalau di sesi pertama bebanmu berbeda-beda antar set, yang jadi dasar adalah beban set **terberat yang mencapai minimal batas bawah repetisi**.
 - Langkah onboarding "isi beban awal" **dihapus**.
 
-### 9.6 Contoh
+### 9.6 Deload (minggu ringan)
+
+Otot dan sendi butuh minggu ringan sesekali supaya progres tidak mandek.
+
+**Kapan coach menyarankan deload:**
+- Sudah **6–8 minggu** latihan (minggu dengan minimal 2 sesi) sejak deload terakhir, **atau**
+- Performa turun: **3 latihan atau lebih** gagal capai repMin 2 sesi berturut-turut dalam 2 minggu terakhir.
+
+**Isi minggu deload** (7 hari sejak kamu menyetujui):
+- Set kerja dikurangi kira-kira setengah (3 → 2, 4 → 2, 2 → 1).
+- Beban 90% dari beban kerja, target sisa rep 3+.
+- Tidak ada set bonus. Progres beban tidak dihitung selama deload; setelahnya kembali ke beban sebelum deload.
+
+Coach menawarkan di Home: "Udah 7 minggu nonstop, minggu ini kita ringan dulu ya?" **[Oke, deload]** atau **[Nanti dulu]**. Sesi deload ditandai `mode = "deload"`.
+
+### 9.7 Contoh
 
 Bench Press 3 × 6–10, increment 2,5 kg.
 
@@ -624,7 +705,7 @@ Kamu menjelaskan timer kerja sekitar 60 detik untuk mengerjakan satu set.
 
 Usulanku:
 - **Default: stopwatch hitung naik** selama set (biar tahu tempo), kamu tekan **Selesai** kapan pun set selesai.
-- Setelah Selesai, muncul **input repetisi** (sudah terisi target, tinggal +/− kalau beda) dan opsional rasa (Ringan / Pas / Berat).
+- Setelah Selesai, muncul **input repetisi** dan **sisa rep** (bagian 11.7).
 - **Opsi di Pengaturan: mode countdown 60 detik** persis seperti yang kamu jelaskan, kalau kamu lebih suka.
 
 **Diputuskan (21 Des 2026):** default stopwatch hitung naik + isi repetisi. Mode countdown tetap ada sebagai opsi di Pengaturan.
@@ -666,7 +747,20 @@ Usulanku:
 - **Kembali / koreksi**: set yang sudah dicatat bisa diedit dari daftar set di layar latihan.
 - **Superset**: model data mendukung (`supersetGroup`); kalau dua latihan satu grup, alurnya A1 → A2 → istirahat → A1 → A2. Resep v1 belum memakai superset kecuali kamu mau.
 
-### 10.4 Implementasi timer
+### 10.4 Tombol "Sakit / nyeri"
+
+Terpisah dari sisa rep, karena **berat itu normal, nyeri tidak**.
+
+- Ada di layar Set Berjalan dan Catat Set, selalu terlihat.
+- Kalau ditekan:
+  1. Set saat itu dicatat dengan `pain = true` (reps yang sempat dikerjakan tetap bisa diisi).
+  2. Gerakan **dihentikan**; app tidak lanjut ke set berikutnya untuk latihan ini.
+  3. Pilihan: **[Ganti dengan {pengganti}]** (mulai dengan beban ringan) atau **[Lewati latihan ini]**.
+  4. Coach: "Oke, berhenti dulu. Kalau nyerinya tajam atau tidak hilang, cek ke dokter atau fisioterapis ya."
+- Efek ke progres: beban latihan itu **tidak pernah dinaikkan** setelah ada nyeri (bagian 9.2).
+- Kalau nyeri ditandai di latihan yang sama **2 sesi berturut-turut**, coach menyarankan memakai pengganti sebagai default dan mengingatkan untuk periksa.
+
+### 10.5 Implementasi timer
 
 ```ts
 interface TimerState {
@@ -691,14 +785,22 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 
 1. Maskot menyapa: "Halo! Aku Buddy, coach kamu."
 2. Kalau dibuka dari Safari (bukan Home Screen): panduan install bergambar, langkah 1–2–3.
-3. Minta izin storage persisten (otomatis, tanpa dialog di iOS).
-4. Selesai → Home. (Tidak ada pengisian beban di onboarding; beban diisi saat pertama kali mengerjakan tiap latihan, lihat 9.5.)
+3. **Profil singkat (semua opsional, bisa dilewati, sekitar 1 menit):**
+   - Pengalaman latihan: pemula (< 6 bulan), menengah (6 bulan–2 tahun), lanjut (> 2 tahun)
+   - Berat badan (untuk target protein dan grafik)
+   - Perkiraan hari latihan per minggu (hanya dipakai 2 minggu pertama sebelum ada data, bagian 8.5)
+   - Waktu per sesi: ~35 / ~60 / ~75 menit (kalau ~35, mode waktu mepet jadi default)
+   - Riwayat cedera: bahu, siku, punggung bawah, lutut, atau tidak ada
+   
+   Efeknya: **pemula** dapat target sisa rep 2–3 (lebih santai, fokus teknik) dan tips teknik yang lebih banyak. **Riwayat cedera** membuat app menyarankan pengganti yang lebih ramah untuk bagian itu sejak awal (misalnya cedera bahu → Machine Shoulder Press dan Dumbbell Bench Press). Data ini hanya tersimpan di HP.
+4. Minta izin storage persisten (otomatis, tanpa dialog di iOS).
+5. Selesai → Home. (Tidak ada pengisian beban di onboarding; beban diisi saat pertama kali mengerjakan tiap latihan, lihat 9.5.)
 
 ### 11.2 Home
 
 - **Atas:** maskot + sapaan sesuai waktu ("Selamat sore!") dan kalimat coach.
 - **Kartu besar:** "Hari ini rekomendasinya **Leg Day**" + alasan singkat + tombol **Mulai Latihan**.
-- **Banner** (kalau ada): sesi belum selesai → Lanjutkan; pengingat backup.
+- **Banner** (kalau ada): sesi belum selesai → Lanjutkan; pengingat backup; tawaran deload; **review mingguan** baru (awal minggu); check-in mingguan.
 - **Minggu ini:** strip Pull / Push / Legs dengan tanda ✓ untuk yang sudah dilatih minggu ini, 7 bulatan hari (abu tua = latihan, abu muda = istirahat), jumlah sesi minggu ini, streak minggu.
 - **Sesi terakhir:** mini kartu (jenis, tanggal, durasi, total volume) → ketuk ke detail.
 
@@ -713,12 +815,17 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 
 - Daftar latihan berurutan: nama, set × rep, beban rekomendasi, ikon naik/tahan/turun dibanding sesi lalu.
 - Perkiraan durasi total.
-- Tombol besar **Mulai Latihan** (ini juga momen membuka audio dan wake lock).
+- Set bonus (kalau ada) dengan alasannya, bisa dimatikan untuk sesi ini.
+- Pilihan **Waktu mepet (~35 menit)** (bagian 7.8).
+- Kalau minggu deload: label "Minggu ringan" dan set/beban yang sudah dikurangi.
+- Tombol besar **Mulai Latihan** → layar **pemanasan umum 5 menit** (timer, bisa di-skip) → latihan pertama. Ini juga momen membuka audio dan wake lock.
 
 ### 11.5 Intro Latihan
 
 - Nomor latihan "2 dari 6" + progress bar sesi.
-- **Animasi gerakan** (loop) + 2–4 tips teknik.
+- **Animasi gerakan** (loop) + 2–4 tips teknik + **2–3 kesalahan umum** ("Jangan: pantat terangkat dari bangku").
+- Bench dan Squat: kotak **keamanan latihan sendirian** (bagian 7.7).
+- Tombol **Ganti** (alat penuh / tidak ada).
 - Otot utama.
 - **Beban rekomendasi** besar dengan stepper − / + (langkah sesuai alat) dan alasan coach ("Naik 2,5 kg karena minggu lalu semua set 10 rep").
 - **Latihan pertama kali:** tidak ada rekomendasi; kolom beban kosong dan wajib diisi dulu (lihat 9.5).
@@ -733,9 +840,10 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 
 ### 11.7 Catat Set (bottom sheet)
 
-- "Berapa rep berhasil?" stepper besar, terisi target atas.
-- Rasa: 😌 Ringan · 🙂 Pas · 😤 Berat (opsional, satu ketukan; ikon digambar ulang dalam gaya abu-abu).
-- Tombol **Simpan & Istirahat** (atau otomatis lanjut setelah 3 detik kalau tidak disentuh).
+- **"Berapa rep berhasil?"** stepper besar, **terisi rep set yang sama di sesi lalu** (bukan target atas). Kalau belum ada sesi lalu, terisi batas bawah target.
+- **"Masih kuat berapa rep lagi?"** tiga tombol: **0** · **1–2** · **3+** (wajib dipilih).
+- Tombol **Simpan & Istirahat**, **wajib ditekan**. Tidak ada simpan otomatis, supaya HP yang ditaruh tidak membuat data palsu dan menaikkan beban tanpa alasan. Timer istirahat mulai jalan saat Simpan ditekan.
+- Tombol **Sakit / nyeri** (bagian 10.4).
 
 ### 11.8 Istirahat
 
@@ -772,11 +880,28 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 - **Timer:** mode timer kerja (default hitung naik; opsi countdown + durasi), pengali istirahat.
 - **Suara:** on/off, bunyi walau mode silent.
 - **Layar:** tetap menyala selama sesi.
-- **Coach:** nama maskot, urutan prioritas hari (default Pull → Push → Legs), batas absen untuk mulai ulang (default 7 hari).
+- **Coach:** nama maskot, urutan prioritas hari (default Pull → Push → Legs), batas absen untuk mulai ulang (default 7 hari), set bonus on/off, waktu per sesi default.
+- **Profil:** pengalaman, berat badan, riwayat cedera (bisa diubah kapan saja).
 - **Beban:** edit beban kerja per latihan manual.
 - **Latihan:** daftar pengganti alat yang sedang dipakai, dengan tombol kembalikan ke latihan asli.
 - **Data:** Export, Import, "Backup terakhir: ...", Hapus semua data (dengan konfirmasi ketik "HAPUS").
 - **Tentang:** versi app, cara install ulang.
+
+### 11.13 Review mingguan dan check-in di luar gym
+
+**Review mingguan** (muncul di Home pada hari pertama kamu buka app di minggu baru, Senin–Minggu):
+- Jumlah sesi minggu lalu dan total volume.
+- **Volume per otot vs target** (bar abu-abu dengan garis target 10, upper back 14).
+- Rekor baru dan latihan yang bebannya naik.
+- Satu saran paling penting, misalnya: "Upper back naik terus. Dada cuma 8 set, minggu ini coba tambah satu sesi Push."
+- Maskot dengan ekspresi sesuai hasil (bangga / menyemangati).
+
+**Check-in mingguan** (satu kartu, semua opsional, 20 detik):
+- Berat badan.
+- Rata-rata tidur: < 6 · 6–7 · 7–8 · 8+ jam.
+- Protein: "Hampir tiap hari capai target" · "Kadang" · "Jarang". Target ditampilkan dari berat badan: **sekitar 1,6 g protein per kg berat badan per hari** (misalnya 70 kg → ±112 g).
+- Lingkar pinggang, dada, lengan: diminta **sebulan sekali** saja.
+- Riwayat ada di grafik halaman Riwayat. Kalau berat badan tidak naik sama sekali 4 minggu berturut-turut sementara tujuanmu membesar, coach mengingatkan pelan soal makan cukup.
 
 ---
 
@@ -856,10 +981,12 @@ Konsep mochi abu-abu berikat kepala **sudah kamu setujui**. Namanya **Buddy** (b
 | Opsi | Keterangan |
 |---|---|
 | **A. Dataset gratis open-source** (misalnya *free-exercise-db*, berisi foto posisi awal dan akhir per latihan) | Gratis, lengkap. Dua foto diganti-ganti bergantian jadi animasi sederhana, diberi filter abu-abu supaya cocok palet. **Lisensi akan dicek dulu sebelum dipakai.** |
-| **B. Ilustrasi buatan sendiri** (figur sederhana gaya maskot, animasi SVG) | Paling konsisten dan lucu, tapi butuh waktu untuk 18 latihan |
+| **B. Ilustrasi buatan sendiri** (figur sederhana gaya maskot, animasi SVG) | Paling konsisten dan lucu, tapi butuh waktu untuk 21 latihan + penggantinya |
 | **C. Layanan berbayar** (GIF animasi profesional) | Bagus, tapi berbayar dan lisensi distribusi ketat |
 
-**💡 Saran:** versi 1 pakai **A** supaya cepat jalan, lalu ganti bertahap ke **B** di fase polish untuk latihan yang paling sering. Semua media di-cache untuk offline (sekitar 18 latihan, total target < 5 MB).
+**💡 Saran:** versi 1 pakai **A** supaya cepat jalan, lalu ganti bertahap ke **B** di fase polish untuk latihan yang paling sering. Semua media di-cache untuk offline (target total < 8 MB).
+
+Dua foto bergantian saja tidak cukup untuk belajar teknik, jadi setiap latihan juga punya **tips teknik** dan **2–3 kesalahan umum** dalam teks (bagian 11.5), ditulis manual untuk semua 21 latihan dan penggantinya.
 
 ---
 
@@ -867,17 +994,20 @@ Konsep mochi abu-abu berikat kepala **sudah kamu setujui**. Namanya **Buddy** (b
 
 Setiap fase diakhiri dengan versi yang bisa kamu coba di iPhone.
 
+**Perubahan v0.4 (dari review):** alur latihan dan progresi beban diselesaikan dulu, lalu **dipakai 2 minggu di gym**. Maskot beranimasi, konfeti, dan polish visual baru dikerjakan setelah itu. Kalau mencatat di gym terasa ribet, maskot selucu apa pun tidak menolong. Selama fase awal, Buddy tampil sebagai gambar diam sederhana.
+
 | Fase | Isi | Hasil yang bisa kamu cek |
 |---|---|---|
 | **0. Rencana** | Dokumen ini disetujui | PLAN.md final |
 | **1. Fondasi** | Setup Vite + React + TS + Tailwind, palet abu-abu, manifest + service worker, ikon, deploy otomatis ke GitHub Pages lewat GitHub Actions | Install ke Home Screen, buka dalam mode pesawat, app tetap terbuka |
-| **2. Data** | Skema Dexie, katalog latihan, resep PPL, export/import + validasi | Export file, hapus app, install ulang, import, data kembali |
-| **3. Alur sesi inti** | Pilih hari, pratinjau, intro, set, catat, istirahat, transisi, ringkasan, lanjut sesi; tampilan sederhana | Satu sesi lengkap di gym dari awal sampai ringkasan |
-| **4. Otak coach** | Rumus rekomendasi hari, double progression, saran di tengah sesi, PR; unit test | Rekomendasi hari dan beban berubah sesuai riwayat |
-| **5. Riwayat** | Kalender, daftar, detail sesi, edit set, grafik progres | Lihat dan koreksi latihan lalu |
-| **6. Polish visual** | Maskot SVG + semua state, animasi, media latihan, bunyi, konfeti, onboarding | App terasa lucu dan hidup |
-| **7. Pengerasan iPhone** | Wake lock, audio silent mode, resume dari background, pengingat backup, update aman, uji 2–3 sesi nyata di gym | Siap dipakai harian (v1.0) |
-| **8. Opsional** | Ganti alat untuk semua latihan, maskot Rive, ilustrasi latihan custom | Sesuai keinginan |
+| **2. Data** | Skema Dexie, katalog latihan (tips, kesalahan umum, pengganti), resep PPL, export/import + validasi | Export file, hapus app, install ulang, import, data kembali |
+| **3. Alur sesi inti** | Pilih hari, pratinjau, pemanasan, intro, set, catat set (rep + sisa rep, wajib tap), istirahat, transisi, ringkasan, lanjut sesi, tombol nyeri, ganti latihan. Plus kebutuhan iPhone untuk dipakai di gym: timer berbasis timestamp, wake lock, bunyi, resume dari background | Satu sesi lengkap di gym dari awal sampai ringkasan |
+| **4. Otak coach** | Rekomendasi hari, double progression dengan RIR, rentang 20 rep untuk latihan kecil, saran di tengah sesi, set bonus adaptif, mode waktu mepet, deload, PR; semua dengan unit test | Rekomendasi hari dan beban berubah sesuai riwayat |
+| **5. Riwayat dan review** | Kalender, daftar, detail sesi, edit set, grafik progres sederhana, review mingguan, check-in, profil opsional | Lihat dan koreksi latihan lalu, lihat volume per otot |
+| **🏋️ Uji lapangan** | **Dipakai 2 minggu nyata di gym.** Kamu catat yang ribet atau salah, aku perbaiki | Pencatatan cepat dan rekomendasi masuk akal |
+| **6. Polish visual** | Maskot Buddy beranimasi + semua state, transisi, media latihan, bunyi, konfeti, onboarding cantik | App terasa lucu dan hidup |
+| **7. Rilis v1.0** | Pengingat backup, update aman, perbaikan sisa dari uji lapangan | Siap dipakai harian (v1.0) |
+| **8. Opsional** | Mode Full Body 3 hari, maskot Rive, ilustrasi latihan custom | Sesuai keinginan |
 
 Kebiasaan kerja:
 - Branch utama `main`. Tiap fase dikerjakan dan di-push ke `main` (sesuai permintaanmu), dengan tag versi (`v0.1`, `v0.2`, ...) supaya mudah kembali ke versi sebelumnya.
@@ -900,7 +1030,25 @@ Kebiasaan kerja:
 | 7 | Maskot | Mochi abu-abu berikat kepala, namanya **Buddy** |
 | 8 | Dark mode | Tidak perlu |
 | — | Resep Pull | Versi fokus upper back, dengan pengganti untuk Chest-Supported Row dan Reverse Pec Deck |
-| — | Face Pull di Push | Ditambahkan, 2 × 15 |
+| — | Face Pull di Push | Ditambahkan, 2 × 12–20 |
+
+### Revisi dari review (21 Des 2026, v0.4)
+
+| Poin review | Keputusan |
+|---|---|
+| Volume kurang kalau 3x seminggu | Volume resep dinaikkan (7.2–7.3) + **set bonus adaptif dari frekuensi asli** (8.5), tanpa wajib menyebut hari latihan; review mingguan menyarankan sesi tambahan; mode Full Body 3 hari jadi opsi setelah v1 |
+| Beban mandek karena tanda "Berat" | Diganti **sisa rep (RIR)**: 0 / 1–2 / 3+ (9.2) |
+| Data rep bisa palsu | Rep terisi dari sesi lalu, **wajib tap Simpan**, tidak ada simpan otomatis (11.7) |
+| Penanganan nyeri | Tombol **Sakit / nyeri** yang menghentikan gerakan, menawarkan pengganti, dan tidak menaikkan beban (10.4); tips aman bench & squat sendirian (7.7) |
+| Profil awal | Opsional, bisa dilewati (11.1) |
+| Deload | Disarankan tiap 6–8 minggu atau saat performa turun (9.6) |
+| Pemanasan | Pemanasan umum 5 menit + set pemanasan RDL (7.5) |
+| Di luar gym | Check-in mingguan: berat badan, tidur, protein ±1,6 g/kg, lingkar tubuh bulanan (11.13) |
+| Review mingguan | Ada (11.13) |
+| Mode waktu mepet | ~35 menit (7.8) |
+| Teknik | Kesalahan umum per gerakan (11.5, 13.4) |
+| Lateral raise | Rentang 12–20 rep sebelum naik beban (9.2) |
+| Urutan pengerjaan | Alur latihan + progresi dulu, uji 2 minggu di gym, baru maskot/animasi (14) |
 
 ### Masih terbuka
 
@@ -914,14 +1062,18 @@ Tidak ada. **Tinggal persetujuan akhirmu** supaya development (fase 1) bisa dimu
 
 ```
 push:  barbell-bench-press, incline-dumbbell-press, seated-dumbbell-shoulder-press,
-       dumbbell-lateral-raise, triceps-rope-pushdown, overhead-cable-triceps-extension
+       dumbbell-lateral-raise, cable-fly, triceps-rope-pushdown,
+       overhead-cable-triceps-extension, face-pull
 pull:  chest-supported-row, lat-pulldown, wide-grip-seated-cable-row, reverse-pec-deck,
-       face-pull, ez-bar-curl
-       (push juga memakai face-pull)
-alt:   one-arm-dumbbell-row (ganti chest-supported-row),
-       bent-over-dumbbell-rear-delt-fly (ganti reverse-pec-deck)
+       face-pull, ez-bar-curl, hammer-curl
 legs:  barbell-back-squat, romanian-deadlift, leg-press, leg-curl, leg-extension,
        standing-calf-raise
+alt:   dumbbell-bench-press, incline-machine-press, machine-shoulder-press,
+       cable-lateral-raise, pec-deck, straight-bar-pushdown, dumbbell-overhead-extension,
+       band-pull-apart, one-arm-dumbbell-row, assisted-pull-up, machine-row,
+       bent-over-dumbbell-rear-delt-fly, dumbbell-curl, cable-rope-curl,
+       hack-squat, smith-machine-squat, dumbbell-romanian-deadlift, goblet-squat,
+       bulgarian-split-squat, seated-calf-raise
 ```
 
 ### 16.2 Contoh kalimat coach
