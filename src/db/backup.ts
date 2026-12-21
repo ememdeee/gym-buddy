@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db, DEFAULT_SETTINGS, getSettings, saveSettings, SCHEMA_VERSION } from "./db";
 import type { Session, SetLog, Settings } from "./types";
 
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 
 const dayType = z.enum(["push", "pull", "legs"]);
 const rir = z.enum(["0", "1-2", "3+"]).nullable();

@@ -9,6 +9,7 @@ import { APP_VERSION, applyBackup, backupFileName, buildBackup, deleteAllData, m
 import { getExercise } from "../data/exercises";
 import { wakeLockSupported } from "../platform/wakeLock";
 import { isStandalone } from "../platform/install";
+import { checkForUpdate } from "../platform/updates";
 
 export function SettingsScreen() {
   const data = useAppData();
@@ -19,6 +20,7 @@ export function SettingsScreen() {
   const [importErr, setImportErr] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
+  const [checking, setChecking] = useState(false);
 
   if (!data) return <div className="screen" />;
   const st = data.settings;
@@ -158,6 +160,28 @@ export function SettingsScreen() {
         <div className="small muted" style={{ marginTop: 4 }}>
           Gym Buddy versi {APP_VERSION}. {isStandalone() ? "Terpasang di Home Screen." : "Belum dipasang: buka di Safari, Share, lalu Add to Home Screen."}
         </div>
+        <button
+          className="btn block white"
+          style={{ marginTop: 12 }}
+          disabled={checking}
+          onClick={async () => {
+            setChecking(true);
+            const r = await checkForUpdate();
+            setChecking(false);
+            setMsg(
+              r === "found"
+                ? "Versi baru ketemu. Ketuk Update di atas layar."
+                : r === "none"
+                  ? `Sudah versi terbaru (${APP_VERSION}).`
+                  : r === "offline"
+                    ? "Tidak ada internet. Coba lagi nanti."
+                    : "Cek update hanya jalan di app yang dibuka dari link Gym Buddy.",
+            );
+          }}
+        >
+          {checking ? "Mengecek..." : "Cek update"}
+        </button>
+        <div className="tiny muted" style={{ marginTop: 8 }}>Update hanya mengganti tampilan dan fitur app. Data latihanmu tetap tersimpan.</div>
         <button className="btn block danger" style={{ marginTop: 12 }} onClick={() => setDeleteOpen(true)}>
           <Icon name="trash" size={18} />
           Hapus semua data

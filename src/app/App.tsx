@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useRegisterSW } from "virtual:pwa-register/react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { Icon } from "../components/Icon";
@@ -11,6 +10,7 @@ import { History } from "../screens/History";
 import { SessionDetail } from "../screens/SessionDetail";
 import { SettingsScreen } from "../screens/Settings";
 import type { DayType } from "../data/types";
+import { useAppUpdate } from "../platform/updates";
 
 export function App() {
   const route = useHashRoute();
@@ -27,10 +27,10 @@ export function App() {
     if (active && !top && Date.now() - new Date(active.startedAt).getTime() < 6 * 3_600_000) go(`session/${active.id}`, true);
   }, [active, autoResumed, top]);
 
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW();
+  const update = useAppUpdate();
+  const [later, setLater] = useState(false);
+  // Never interrupt a workout: no update notice while a session is running.
+  const sessionRunning = inSession || (active !== "loading" && !!active);
 
   let screen;
   if (top === "preview" && id) screen = <Preview day={id as DayType} />;
@@ -44,13 +44,22 @@ export function App() {
 
   return (
     <div className="app">
-      {needRefresh && !inSession && (
+      {update.needRefresh && !sessionRunning && !later && (
         <div className="toast" role="status">
-          <span>Versi baru tersedia.</span>
-          <div className="row">
-            <button className="btn sm yellow" style={{ marginBottom: 0, boxShadow: "none" }} onClick={() => updateServiceWorker(true)}>Update</button>
-            <button className="btn sm ghost" style={{ color: "#fff" }} onClick={() => setNeedRefresh(false)}>Nanti</button>
+          <div>
+            <div>Versi baru Gym Buddy tersedia</div>
+            <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>Datamu tetap aman.</div>
           </div>
+          <div className="row">
+            <button className="btn sm yellow" style={{ marginBottom: 0, boxShadow: "none" }} onClick={update.applyUpdate}>Update</button>
+            <button className="btn sm ghost" style={{ color: "#fff" }} onClick={() => setLater(true)}>Nanti</button>
+          </div>
+        </div>
+      )}
+      {update.justUpdated && !inSession && (
+        <div className="toast" role="status">
+          <span>Gym Buddy sudah diperbarui ke versi {update.justUpdated}.</span>
+          <button className="btn sm ghost" style={{ color: "#fff" }} onClick={update.dismissJustUpdated}>Oke</button>
         </div>
       )}
       {screen}
