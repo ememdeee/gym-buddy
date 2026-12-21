@@ -1,0 +1,108 @@
+import type { DayType, Rir } from "../data/types";
+
+export type WorkTimerMode = "countUp" | "countdown";
+
+export interface Settings {
+  id: "singleton";
+  workTimerMode: WorkTimerMode;
+  workTimerSec: number;
+  dayPriority: DayType[];
+  resetGapDays: number;
+  exerciseSwaps: Record<string, string>;
+  restMultiplier: number;
+  soundOn: boolean;
+  playThroughSilent: boolean;
+  keepScreenOn: boolean;
+  mascotName: string;
+  lastBackupAt: string | null;
+  schemaVersion: number;
+}
+
+export type Phase = "warmup" | "intro" | "ready" | "running" | "log" | "rest" | "summary";
+
+export interface PlanItem {
+  exerciseId: string;
+  /** Exercise in the routine before any swap. */
+  routineExerciseId: string;
+  alternatives: string[];
+  sets: number;
+  repMin: number;
+  repMax: number;
+  restSec: number;
+  warmups: { weightKg: number; reps: number }[];
+  recommendedKg: number | null;
+  /** Weight that will be used for the next set. null = must be filled in. */
+  currentKg: number | null;
+  reason: string;
+  trend: "up" | "same" | "down" | "new";
+  skipped?: boolean;
+  painStopped?: boolean;
+}
+
+export interface Suggestion {
+  weightKg: number;
+  text: string;
+}
+
+export interface Cursor {
+  itemIdx: number;
+  /** 1-based number of the next (or current) work set. */
+  setNo: number;
+  /** Index of the next warm-up set of this item. */
+  warmupIdx: number;
+  phase: Phase;
+  workStartedAt?: number;
+  restStartedAt?: number;
+  restEndsAt?: number;
+  restTotalSec?: number;
+  coachNote?: string;
+  suggestion?: Suggestion;
+  /** Message shown at the top of the next intro, e.g. "Bench Press beres!" */
+  transitionNote?: string;
+  /** Where the rest timer leads. */
+  restNext?: "ready" | "intro";
+  /** Set when the rest timer ran out, for the "Ayo set 3!" banner. */
+  alertAt?: number;
+}
+
+export interface SessionSummary {
+  durationSec: number;
+  volumeKg: number;
+  setsDone: number;
+  setsPlanned: number;
+  prs: { exerciseId: string; weightKg: number; reps: number }[];
+  increases: { exerciseId: string; fromKg: number; toKg: number }[];
+}
+
+export interface Session {
+  id: string;
+  dayType: DayType;
+  recommendedDayType: DayType;
+  routineVersion: number;
+  status: "in_progress" | "completed" | "abandoned";
+  mode: "normal" | "short";
+  startedAt: string;
+  endedAt?: string;
+  plan: PlanItem[];
+  currentStep: Cursor;
+  notes?: string;
+  summary?: SessionSummary;
+}
+
+export interface SetLog {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  setIndex: number;
+  isWarmup: boolean;
+  recommendedWeightKg: number | null;
+  weightKg: number;
+  targetRepMin: number;
+  targetRepMax: number;
+  reps: number;
+  rir: Rir | null;
+  pain: boolean;
+  workStartedAt: string;
+  workEndedAt: string;
+  restPlannedSec: number;
+}

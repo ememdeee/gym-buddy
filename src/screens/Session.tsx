@@ -1,0 +1,651 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { db, getSettings, saveSettings } from "../db/db";
+import type { Session, SetLog, Settings } from "../db/types";
+import type { Rir } from "../data/types";
+import { getExercise } from "../data/exercises";
+import { DAY_TITLE } from "../data/routines";
+import { MUSCLE_LABEL } from "../data/muscles";
+import { go } from "../app/router";
+import { minutes } from "../app/format";
+import { Buddy } from "../components/Buddy";
+import { Icon } from "../components/Icon";
+import { Progress, RepStepper, Sheet, TimerRing, WeightStepper, fmtClock, useNow } from "../components/ui";
+import { computeStates } from "../coach/history";
+import type { StateMap } from "../coach/plan";
+import { fmtKg } from "../coach/progression";
+import { weightLabel } from "../coach/plan";
+import { finishSession, loadAll } from "../session/actions";
+import * as E from "../session/engine";
+import { beep, ding, setSoundEnabled, unlockAudio } from "../platform/audio";
+import { keepScreenOn } from "../platform/wakeLock";
+
+const CHEERS = ["Fokus teknik, napas teratur. Gas!", "Ayo! Pelan turun, kuat naik!", "Kamu pasti bisa!", "Satu rep lagi, satu rep lagi!", "Kontrol gerakannya, mantap!"];
+
+export function SessionScreen({ id }: { id: string }) {
+  const [s, setS] = useState<Session | null | undefined>(undefined);
+  const [states, setStates] = useState<StateMap>({});
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [sheet, setSheet] = useState<null | "menu" | "pain" | "swap">(null);
+  const busy = useRef(false);
+  const unlocked = useRef(false);
+  const now = useNow(250);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [row, st, all] = await Promise.all([db.sessions.get(id), getSettings(), loadAll()]);
+      if (!alive) return;
+      setSettings(st);
+      setSoundEnabled(st.soundOn);
+      setStates(computeStates(all.sessions, all.logs, id));
+      setS(row ?? null);
+      if (row?.status === "in_progress" && st.keepScreenOn) void keepScreenOn(true);
+    })();
+    return () => {
+      alive = false;
+      void keepScreenOn(false);
+    };
+  }, [id]);
+
+  const commit = useCallback(async (next: Session, log?: SetLog | null, done?: boolean) => {
+    setS(next);
+    await db.transaction("rw", db.sessions, db.setLogs, async () => {
+      if (log) await db.setLogs.put(log);
+      await db.sessions.put(next);
+    });
+    if (done) {
+      const fin = await finishSession(next, new Date());
+      setS(fin);
+      void keepScreenOn(false);
+      ding();
+    }
+  }, []);
+
+  // Run an action once at a time (protects against double taps).
+  const act = useCallback(
+    async (fn: () => Promise<void> | void) => {
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        await fn();
+      } finally {
+        busy.current = false;
+      }
+    },
+    [],
+  );
+
+  // Rest timer: beeps in the last 3 seconds, ding + banner at the end.
+  const lastBeep = useRef<number | null>(null);
+  useEffect(() => {
+    if (!s || s.status !== "in_progress" || s.currentStep.phase !== "rest" || !s.currentStep.restEndsAt) return;
+    const remaining = Math.ceil((s.currentStep.restEndsAt - now) / 1000);
+    if (remaining <= 3 && remaining >= 1 && lastBeep.current !== remaining) {
+      lastBeep.current = remaining;
+      beep();
+    }
+    if (now >= s.currentStep.restEndsAt) {
+      lastBeep.current = null;
+      const late = Math.round((now - s.currentStep.restEndsAt) / 1000);
+      let next = E.endRest(s, now, true);
+      if (late > 5) next = { ...next, currentStep: { ...next.currentStep, coachNote: `Istirahat selesai ${late} detik lalu, ayo lanjut!` } };
+      ding();
+      void commit(next);
+    }
+  }, [now, s, commit]);
+
+  // Countdown work timer mode: beep once at zero.
+  const workBeeped = useRef<number | null>(null);
+  useEffect(() => {
+    if (!s || !settings || settings.workTimerMode !== "countdown" || s.currentStep.phase !== "running" || E.inWarmup(s)) return;
+    const started = s.currentStep.workStartedAt ?? now;
+    if (now - started >= settings.workTimerSec * 1000 && workBeeped.current !== started) {
+      workBeeped.current = started;
+      ding();
+    }
+  }, [now, s, settings]);
+
+  if (s === undefined || !settings) return <div className="screen" />;
+  if (s === null) {
+    return (
+      <main className="screen session center" style={{ justifyContent: "center", alignItems: "center" }}>
+        <Buddy mood="idle" size={120} />
+        <div className="h2">Sesi ini tidak ditemukan.</div>
+        <button className="btn" onClick={() => go("", true)}>Ke Home</button>
+      </main>
+    );
+  }
+
+  const onAnyTap = () => {
+    if (!unlocked.current) {
+      unlocked.current = true;
+      unlockAudio(settings.playThroughSilent);
+    }
+  };
+
+  if (s.currentStep.phase === "summary" || s.status !== "in_progress") return <SummaryView s={s} onDone={() => go("", true)} />;
+
+  const phase = s.currentStep.phase;
+  const it = E.currentItem(s);
+  const ex = getExercise(it.exerciseId);
+  const totalItems = s.plan.length;
+  const progress = E.completedWorkSetsBefore(s) / Math.max(1, E.plannedWorkSets(s));
+  const warm = E.inWarmup(s);
+  const st = states[it.exerciseId];
+
+  const header = (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="between">
+        <button className="iconbtn" aria-label="Menu sesi" onClick={() => setSheet("menu")}>
+          <Icon name="more" />
+        </button>
+        <div className="small bold muted">
+          {phase === "warmup" ? DAY_TITLE[s.dayType] : `Latihan ${s.currentStep.itemIdx + 1} dari ${totalItems}`}
+        </div>
+        <div style={{ width: 44 }} />
+      </div>
+      <Progress value={progress} />
+    </div>
+  );
+
+  let body;
+  if (phase === "warmup") {
+    const started = s.currentStep.workStartedAt ?? now;
+    const left = 300 - (now - started) / 1000;
+    body = (
+      <>
+        <div className="col center" style={{ alignItems: "center", gap: 6 }}>
+          <div className="title">Pemanasan dulu</div>
+          <div className="muted bold">5 menit sepeda statis, rowing, atau jalan cepat di treadmill.</div>
+        </div>
+        <TimerRing fraction={Math.max(0, left) / 300}>
+          <div className="time">{fmtClock(Math.max(0, left))}</div>
+          <div className="small bold muted">{left > 0 ? "pemanasan umum" : "selesai!"}</div>
+        </TimerRing>
+        <div className="center"><Buddy mood="ready" size={110} /></div>
+        <div className="grow" />
+        <button className="btn primary block" onClick={() => act(() => commit(E.finishWarmup(s)))}>
+          {left > 0 ? "Lewati, langsung latihan" : "Lanjut ke latihan"}
+        </button>
+      </>
+    );
+  } else if (phase === "intro") {
+    body = (
+      <IntroView
+        s={s}
+        onWeight={(kg) => void commit(E.setWeight(s, kg))}
+        onReady={() => act(() => commit(E.startSet(s, Date.now())))}
+        onSwap={() => setSheet("swap")}
+        onSkip={() =>
+          act(async () => {
+            const r = E.skipCurrentExercise(s, Date.now());
+            await commit(r.session, null, r.done);
+          })
+        }
+      />
+    );
+  } else if (phase === "ready") {
+    const alert = s.currentStep.alertAt && now - s.currentStep.alertAt < 8000;
+    const w = warm ? it.warmups[s.currentStep.warmupIdx] : null;
+    body = (
+      <>
+        <div className="col center" style={{ alignItems: "center", gap: 4 }}>
+          <div className="small bold muted">{ex.name}</div>
+          <div className={`title ${alert ? "alert" : ""}`} style={{ fontSize: 34 }}>
+            {w ? `Pemanasan ${s.currentStep.warmupIdx + 1} dari ${it.warmups.length}` : alert ? `Ayo, set ke-${s.currentStep.setNo}!` : `Set ${s.currentStep.setNo} dari ${it.sets}`}
+          </div>
+        </div>
+        <div className="center"><Buddy mood={alert ? "cheer" : "ready"} size={130} /></div>
+        {s.currentStep.coachNote && <div className="card tip small bold strong center">{s.currentStep.coachNote}</div>}
+        {w ? (
+          <div className="card center col" style={{ gap: 4 }}>
+            <div className="label">Pemanasan ringan</div>
+            <div className="title tabnum">{weightLabel(w.weightKg, ex)} × {w.reps}</div>
+            <div className="small muted">Tidak dihitung untuk progres.</div>
+          </div>
+        ) : (
+          <div className="card col">
+            <div className="between">
+              <div className="label">Beban set ini</div>
+              <div className="small bold muted">target {it.repMin}–{E.targetRepMax(it, it.currentKg)} rep</div>
+            </div>
+            <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={(kg) => void commit(E.setWeight(s, kg))} />
+          </div>
+        )}
+        <div className="grow" />
+        {w && (
+          <button className="btn ghost" onClick={() => act(() => commit(E.skipWarmupSets(s)))}>Lewati pemanasan</button>
+        )}
+        <button className="btn primary block" disabled={!w && it.currentKg == null} onClick={() => act(() => commit(E.startSet(s, Date.now())))}>
+          <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+          Mulai
+        </button>
+      </>
+    );
+  } else if (phase === "running" || phase === "log") {
+    const started = s.currentStep.workStartedAt ?? now;
+    const elapsed = (now - started) / 1000;
+    const countdown = settings.workTimerMode === "countdown" && !warm;
+    const left = settings.workTimerSec - elapsed;
+    const w = warm ? it.warmups[s.currentStep.warmupIdx] : null;
+    body = (
+      <>
+        <div className="col center" style={{ alignItems: "center", gap: 4 }}>
+          <div className="h2">{ex.name}</div>
+          <div className="small bold muted">{w ? `Pemanasan ${s.currentStep.warmupIdx + 1} dari ${it.warmups.length}` : `Set ${s.currentStep.setNo} dari ${it.sets}`}</div>
+        </div>
+        <div className="row" style={{ justifyContent: "center" }}>
+          <div className="bubble side" style={{ fontSize: 15, maxWidth: 190 }}>{CHEERS[(s.currentStep.setNo + s.currentStep.itemIdx) % CHEERS.length]}</div>
+          <Buddy mood="cheer" size={100} />
+        </div>
+        <TimerRing fraction={countdown ? Math.max(0, left) / settings.workTimerSec : (elapsed % 60) / 60}>
+          <div className="time">{fmtClock(countdown ? Math.max(0, left) : elapsed)}</div>
+          <div className="small bold muted">{countdown ? (left > 0 ? "sisa waktu" : "waktu habis") : "berjalan"}</div>
+        </TimerRing>
+        <div className="center">
+          <div className="h2 tabnum">{w ? weightLabel(w.weightKg, ex) : weightLabel(it.currentKg, ex)}</div>
+          <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${E.targetRepMax(it, it.currentKg)}`} rep</div>
+        </div>
+        <div className="grow" />
+        <div className="row">
+          <button className="btn danger" onClick={() => setSheet("pain")}>
+            <Icon name="alert" size={18} />
+            Sakit / nyeri
+          </button>
+          <button
+            className="btn primary grow"
+            onClick={() =>
+              act(async () => {
+                if (w) {
+                  const r = E.completeWarmupSet(s, Date.now());
+                  await commit(r.session, r.log);
+                } else await commit(E.finishWorkSet(s));
+              })
+            }
+          >
+            <Icon name="check" size={22} />
+            Selesai
+          </button>
+        </div>
+        {phase === "log" && (
+          <LogSheet
+            key={`${s.currentStep.itemIdx}-${s.currentStep.setNo}`}
+            s={s}
+            elapsedSec={Math.round(((Date.now() - started) / 1000))}
+            prefill={st?.lastReps[s.currentStep.setNo] ?? lastRepsFallback(st?.lastReps, s.currentStep.setNo) ?? it.repMin}
+            onPain={() => setSheet("pain")}
+            onSave={(reps, rir) =>
+              act(async () => {
+                const r = E.saveWorkSet(s, reps, rir, Date.now());
+                await commit(r.session, r.log, r.done);
+              })
+            }
+          />
+        )}
+      </>
+    );
+  } else {
+    // rest
+    const ends = s.currentStep.restEndsAt ?? now;
+    const total = s.currentStep.restTotalSec ?? 60;
+    const left = Math.max(0, (ends - now) / 1000);
+    const toIntro = s.currentStep.restNext === "intro";
+    const nextEx = getExercise(E.currentItem(s).exerciseId);
+    const sug = s.currentStep.suggestion;
+    body = (
+      <>
+        <div className="row" style={{ alignItems: "center" }}>
+          <div className="grow col" style={{ gap: 4 }}>
+            <div className="title">Istirahat</div>
+            <div className="bubble side" style={{ fontSize: 15, textAlign: "left", marginLeft: 6 }}>{toIntro ? "Minum dulu. Siapkan alat berikutnya ya." : "Minum dulu. Napas teratur ya."}</div>
+          </div>
+          <Buddy mood="rest" size={110} />
+        </div>
+        <TimerRing fraction={left / total}>
+          <div className="time">{fmtClock(left)}</div>
+          <div className="small bold muted">dari {fmtClock(total)}</div>
+        </TimerRing>
+        <div className="row">
+          <button className="btn white grow" onClick={() => void commit(E.adjustRest(s, -15, Date.now()))}>−15 dtk</button>
+          <button className="btn white grow" onClick={() => void commit(E.adjustRest(s, 15, Date.now()))}>+15 dtk</button>
+          <button className="btn grow" onClick={() => act(() => commit(E.endRest(s, Date.now(), false)))}>Lewati</button>
+        </div>
+        <div className="card row">
+          <div className="grow">
+            <div className="label">Berikutnya</div>
+            <div className="bold strong">
+              {toIntro
+                ? nextEx.name
+                : warm
+                  ? `Pemanasan ${s.currentStep.warmupIdx + 1} · ${weightLabel(it.warmups[s.currentStep.warmupIdx].weightKg, ex)}`
+                  : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${E.targetRepMax(it, it.currentKg)} rep`}
+            </div>
+          </div>
+        </div>
+        {sug ? (
+          <div className="card tip col">
+            <div className="bold strong">{sug.text}</div>
+            <div className="row">
+              <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => void commit(E.applySuggestion(s))}>Pakai saran</button>
+              <button className="btn sm white grow" onClick={() => void commit(E.dismissSuggestion(s))}>Tetap</button>
+            </div>
+          </div>
+        ) : (
+          s.currentStep.coachNote && <div className="card tip small bold strong">{s.currentStep.coachNote}</div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <main className="screen session" onPointerDown={onAnyTap}>
+      {header}
+      {body}
+
+      {sheet === "menu" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <div className="h2">Menu sesi</div>
+          {phase !== "warmup" && (
+            <button
+              className="btn block white"
+              onClick={() =>
+                act(async () => {
+                  setSheet(null);
+                  const r = E.skipCurrentExercise(s, Date.now());
+                  await commit(r.session, null, r.done);
+                })
+              }
+            >
+              Lewati {ex.name}
+            </button>
+          )}
+          <button
+            className="btn block white"
+            onClick={() =>
+              act(async () => {
+                setSheet(null);
+                const fin = await finishSession(s, new Date());
+                setS(fin);
+                void keepScreenOn(false);
+              })
+            }
+          >
+            Akhiri sesi sekarang
+          </button>
+          <button className="btn block ghost" onClick={() => go("")}>Ke Home (sesi tetap tersimpan)</button>
+        </Sheet>
+      )}
+
+      {sheet === "pain" && (
+        <PainSheet
+          s={s}
+          onClose={() => setSheet(null)}
+          onConfirm={(reps, action) =>
+            act(async () => {
+              setSheet(null);
+              const r = E.reportPain(s, reps, action, states, Date.now());
+              await commit(r.session, r.log, r.done);
+            })
+          }
+        />
+      )}
+
+      {sheet === "swap" && (
+        <SwapSheet
+          s={s}
+          onClose={() => setSheet(null)}
+          onSwap={(altId, makeDefault) =>
+            act(async () => {
+              setSheet(null);
+              await commit(E.swapExercise(s, altId, states, new Date()));
+              if (makeDefault) {
+                const swaps = { ...settings.exerciseSwaps };
+                if (altId === it.routineExerciseId) delete swaps[it.routineExerciseId];
+                else swaps[it.routineExerciseId] = altId;
+                await saveSettings({ exerciseSwaps: swaps });
+                setSettings({ ...settings, exerciseSwaps: swaps });
+              }
+            })
+          }
+        />
+      )}
+    </main>
+  );
+}
+
+function unitOf(ex: ReturnType<typeof getExercise>) {
+  if (ex.assisted) return "kg bantuan";
+  return ex.weightMode === "perHand" ? "kg per tangan" : "kg";
+}
+
+function lastRepsFallback(last: Record<number, number> | undefined, setNo: number): number | undefined {
+  if (!last) return undefined;
+  const keys = Object.keys(last).map(Number).filter((k) => k <= setNo).sort((a, b) => b - a);
+  return keys.length ? last[keys[0]] : undefined;
+}
+
+function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void }) {
+  const it = E.currentItem(s);
+  const ex = getExercise(it.exerciseId);
+  const muscles = ex.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(", ");
+  const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} proper form`)}`;
+  const firstTime = it.trend === "new";
+  return (
+    <>
+      {s.currentStep.transitionNote && <div className="card tip bold strong center">{s.currentStep.transitionNote}</div>}
+      <div className="card col">
+        <div className="between" style={{ alignItems: "flex-start" }}>
+          <div>
+            <div className="title" style={{ fontSize: 22 }}>{ex.name}</div>
+            <div className="small bold muted">{it.sets} set × {it.repMin}–{E.targetRepMax(it, it.currentKg)} rep · {muscles}</div>
+          </div>
+          {it.alternatives.length > 0 && (
+            <button className="btn sm white" onClick={onSwap}>
+              <Icon name="swap" size={16} />
+              Ganti
+            </button>
+          )}
+        </div>
+        <div className="small">{ex.description}</div>
+        <a className="row small bold" href={video} target="_blank" rel="noreferrer" style={{ color: "var(--strong)" }}>
+          <Icon name="video" size={18} />
+          Lihat contoh gerakan (butuh internet)
+        </a>
+      </div>
+
+      <div className="card col">
+        <div className="label">{firstTime ? "Beban yang kamu pakai" : "Beban rekomendasi"}</div>
+        <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={onWeight} />
+        <div className="card tip small bold strong row" style={{ padding: 12 }}>
+          <Buddy mood="idle" size={34} />
+          <span>{firstTime ? `Latihan baru! Pakai beban yang terasa pas buat ${it.repMin}–${it.repMax} rep, nanti aku yang hitung selanjutnya.` : it.reason}</span>
+        </div>
+      </div>
+
+      {it.warmups.length > 0 && (
+        <div className="card small">
+          <b>Pemanasan dulu:</b> {it.warmups.map((w) => `${fmtKg(w.weightKg)} kg × ${w.reps}`).join(", ")}. Tidak dihitung untuk progres.
+        </div>
+      )}
+      {firstTime && ex.category === "compound" && <div className="card small">Belum ada beban kerja, jadi pemanasan ringan sendiri dulu ya.</div>}
+
+      <div className="card col" style={{ gap: 8 }}>
+        {ex.cues.map((c) => (
+          <div className="row small" key={c} style={{ alignItems: "flex-start" }}>
+            <span className="pill grey" style={{ padding: "2px 7px" }}>✓</span>
+            <span>{c}</span>
+          </div>
+        ))}
+        {ex.commonMistakes.map((c) => (
+          <div className="row small" key={c} style={{ alignItems: "flex-start" }}>
+            <span className="pill dark" style={{ padding: "2px 7px" }}>✕</span>
+            <span>Jangan: {c.charAt(0).toLowerCase() + c.slice(1)}</span>
+          </div>
+        ))}
+      </div>
+
+      {ex.safetyNotes && (
+        <div className="card tip col small" style={{ gap: 6 }}>
+          <div className="row bold strong"><Icon name="shield" size={18} /> Latihan sendirian</div>
+          {ex.safetyNotes.map((n) => <div key={n}>{n}</div>)}
+          {ex.minRir && <div>Untuk latihan ini, sisakan minimal 1–2 rep. Jangan sampai gagal total.</div>}
+        </div>
+      )}
+
+      <button className="btn primary block" disabled={it.currentKg == null} onClick={onReady}>
+        {it.currentKg == null ? "Isi beban dulu" : it.warmups.length > 0 ? "Siap, mulai pemanasan" : "Siap"}
+      </button>
+      <button className="btn ghost" onClick={onSkip}>Lewati latihan ini</button>
+    </>
+  );
+}
+
+function LogSheet({ s, elapsedSec, prefill, onSave, onPain }: { s: Session; elapsedSec: number; prefill: number; onSave: (reps: number, rir: Rir) => void; onPain: () => void }) {
+  const it = E.currentItem(s);
+  const ex = getExercise(it.exerciseId);
+  const [reps, setReps] = useState(prefill);
+  const [rir, setRir] = useState<Rir | null>(null);
+  return (
+    <Sheet>
+      <div className="center col" style={{ gap: 2 }}>
+        <div className="title">Set {s.currentStep.setNo} selesai!</div>
+        <div className="small bold muted">{weightLabel(it.currentKg, ex)} · {elapsedSec} detik</div>
+      </div>
+      <div className="col">
+        <div className="h2 center">Berapa rep berhasil?</div>
+        <RepStepper value={reps} onChange={setReps} />
+        <div className="tiny muted center bold">Terisi dari sesi lalu · target {it.repMin}–{E.targetRepMax(it, it.currentKg)}</div>
+      </div>
+      <div className="col">
+        <div className="h2 center">Masih kuat berapa rep lagi?</div>
+        <div className="seg">
+          {([["0", "habis"], ["1-2", "pas"], ["3+", "masih ringan"]] as [Rir, string][]).map(([v, sub]) => (
+            <button key={v} className={rir === v ? "on" : ""} onClick={() => setRir(v)} aria-pressed={rir === v}>
+              <span className="big">{v === "1-2" ? "1–2" : v}</span>
+              <span className="s">{sub}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <button className="btn primary block" disabled={rir == null} onClick={() => rir && onSave(reps, rir)}>
+        {rir == null ? "Pilih sisa rep dulu" : "Simpan & Istirahat"}
+      </button>
+      <button className="btn ghost" onClick={onPain}>
+        <Icon name="alert" size={18} />
+        Sakit / nyeri
+      </button>
+    </Sheet>
+  );
+}
+
+function PainSheet({ s, onClose, onConfirm }: { s: Session; onClose: () => void; onConfirm: (reps: number, action: { kind: "skip" } | { kind: "swap"; altId: string }) => void }) {
+  const it = E.currentItem(s);
+  const ex = getExercise(it.exerciseId);
+  const [reps, setReps] = useState(0);
+  const working = !E.inWarmup(s);
+  return (
+    <Sheet onClose={onClose}>
+      <div className="row">
+        <Buddy mood="idle" size={64} />
+        <div className="bold strong">Oke, berhenti dulu. Kalau nyerinya tajam atau tidak hilang, cek ke dokter atau fisioterapis ya.</div>
+      </div>
+      {working && (
+        <div className="col">
+          <div className="h2 center">Sempat berapa rep?</div>
+          <RepStepper value={reps} onChange={setReps} />
+        </div>
+      )}
+      <div className="small muted center">{ex.name} dihentikan untuk hari ini, dan bebannya tidak akan dinaikkan.</div>
+      {it.alternatives.map((alt) => (
+        <button key={alt} className="btn block yellow" onClick={() => onConfirm(reps, { kind: "swap", altId: alt })}>
+          Ganti dengan {getExercise(alt).name}
+        </button>
+      ))}
+      <button className="btn block white" onClick={() => onConfirm(reps, { kind: "skip" })}>Lewati latihan ini</button>
+      <button className="btn ghost" onClick={onClose}>Batal, tidak apa-apa</button>
+    </Sheet>
+  );
+}
+
+function SwapSheet({ s, onClose, onSwap }: { s: Session; onClose: () => void; onSwap: (altId: string, makeDefault: boolean) => void }) {
+  const it = E.currentItem(s);
+  const [makeDefault, setMakeDefault] = useState(false);
+  return (
+    <Sheet onClose={onClose}>
+      <div className="h2">Ganti {getExercise(it.exerciseId).name}</div>
+      <div className="small muted">Alat penuh atau tidak ada? Pilih penggantinya. Beban pengganti dihitung terpisah.</div>
+      {it.alternatives.map((alt) => (
+        <button key={alt} className="btn block white" onClick={() => onSwap(alt, makeDefault)}>
+          {getExercise(alt).name}
+          {alt === it.routineExerciseId ? " (asli)" : ""}
+        </button>
+      ))}
+      <label className="row small bold" style={{ padding: "4px 0" }}>
+        <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} style={{ width: 22, height: 22 }} />
+        Jadikan default untuk sesi berikutnya
+      </label>
+      <button className="btn ghost" onClick={onClose}>Batal</button>
+    </Sheet>
+  );
+}
+
+function SummaryView({ s, onDone }: { s: Session; onDone: () => void }) {
+  const [notes, setNotes] = useState(s.notes ?? "");
+  const sum = s.summary;
+  const save = async () => {
+    const row = await db.sessions.get(s.id);
+    if (row && (row.notes ?? "") !== notes) await db.sessions.put({ ...row, notes });
+  };
+  const done = s.status === "completed";
+  return (
+    <main className="screen session">
+      <div className="col center" style={{ alignItems: "center", gap: 6, marginTop: 10 }}>
+        <Buddy mood={done ? "celebrate" : "idle"} size={150} />
+        <div className="title">{done ? `Selamat! ${DAY_TITLE[s.dayType]} selesai.` : `${DAY_TITLE[s.dayType]} diakhiri.`}</div>
+        <div className="muted bold">{done ? "Kerja bagus hari ini." : "Kurang dari setengah set dikerjakan, tapi semua set tetap tersimpan."}</div>
+      </div>
+      {sum && (
+        <>
+          <div className="row">
+            <div className="card grow center"><div className="title tabnum">{Math.round(sum.durationSec / 60)}</div><div className="tiny bold muted">menit</div></div>
+            <div className="card grow center"><div className="title tabnum">{fmtKg(sum.volumeKg)}</div><div className="tiny bold muted">kg volume</div></div>
+            <div className="card grow center"><div className="title tabnum">{sum.setsDone}/{sum.setsPlanned}</div><div className="tiny bold muted">set</div></div>
+          </div>
+          {sum.prs.length > 0 && (
+            <div className="card tip col" style={{ gap: 6 }}>
+              <div className="row bold strong"><Icon name="trophy" size={20} /> Rekor baru</div>
+              {sum.prs.map((p) => (
+                <div key={p.exerciseId} className="small bold">{getExercise(p.exerciseId).name} {fmtKg(p.weightKg)} kg × {p.reps} rep</div>
+              ))}
+            </div>
+          )}
+          {sum.increases.length > 0 && (
+            <div className="card col" style={{ gap: 6 }}>
+              <div className="h2">Untuk sesi berikutnya</div>
+              {sum.increases.map((p) => (
+                <div key={p.exerciseId} className="between small">
+                  <span className="bold strong">{getExercise(p.exerciseId).name}</span>
+                  <span className="bold tabnum">{fmtKg(p.fromKg)} → {fmtKg(p.toKg)} kg</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <div className="col">
+        <div className="label">Catatan (opsional)</div>
+        <textarea className="field" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={save} placeholder="Misal: bahu agak pegal, tidur kurang" />
+      </div>
+      <button
+        className="btn primary block"
+        onClick={async () => {
+          await save();
+          onDone();
+        }}
+      >
+        Selesai
+      </button>
+      {sum && <div className="tiny muted center">Durasi {minutes(sum.durationSec)}</div>}
+    </main>
+  );
+}

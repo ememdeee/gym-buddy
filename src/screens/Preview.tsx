@@ -1,0 +1,110 @@
+import { useMemo, useState } from "react";
+import { useAppData } from "../app/useData";
+import { go } from "../app/router";
+import { Buddy } from "../components/Buddy";
+import { Icon } from "../components/Icon";
+import { Switch } from "../components/ui";
+import { buildPlan, estimateMinutes, weightLabel } from "../coach/plan";
+import { computeStates, dayHistory } from "../coach/history";
+import { recommendDay } from "../coach/recommendDay";
+import { getExercise } from "../data/exercises";
+import { DAY_TITLE, ROUTINES } from "../data/routines";
+import type { DayType } from "../data/types";
+import { createSession } from "../session/actions";
+import { setSoundEnabled, unlockAudio } from "../platform/audio";
+import { keepScreenOn } from "../platform/wakeLock";
+
+export function Preview({ day }: { day: DayType }) {
+  const data = useAppData();
+  const [short, setShort] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const now = useMemo(() => new Date(), []);
+
+  const view = useMemo(() => {
+    if (!data || !ROUTINES[day]) return null;
+    const states = computeStates(data.sessions.filter((s) => s.status !== "in_progress"), data.logs);
+    const plan = buildPlan(day, short ? "short" : "normal", data.settings, states, now);
+    const rec = recommendDay(dayHistory(data.sessions, data.logs), now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
+    return { plan, rec };
+  }, [data, day, short, now]);
+
+  if (!data || !view) return <div className="screen" />;
+  const { plan, rec } = view;
+  const sets = plan.reduce((n, p) => n + p.sets, 0);
+  const ups = plan.filter((p) => p.trend === "up");
+  const news = plan.filter((p) => p.trend === "new").length;
+  const mins = estimateMinutes(plan);
+
+  let line = `${plan.length} latihan, sekitar ${mins} menit.`;
+  if (ups.length) line += ` ${getExercise(ups[0].exerciseId).name.replace(/^Barbell /, "")} naik hari ini!`;
+  else if (news === plan.length) line += " Semua latihan baru, isi beban yang terasa pas ya.";
+
+  const start = async () => {
+    if (starting) return;
+    setStarting(true);
+    unlockAudio(data.settings.playThroughSilent);
+    setSoundEnabled(data.settings.soundOn);
+    if (data.settings.keepScreenOn) void keepScreenOn(true);
+    const s = await createSession(day, rec.dayType, short ? "short" : "normal", plan);
+    go(`session/${s.id}`, true);
+  };
+
+  return (
+    <main className="screen">
+      <div className="between">
+        <button className="iconbtn" aria-label="Kembali" onClick={() => go("")}>
+          <Icon name="back" />
+        </button>
+        {day === rec.dayType && <span className="pill yellow">Saran Coach</span>}
+      </div>
+
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <div className="grow col" style={{ gap: 6 }}>
+          <div className="title">{DAY_TITLE[day]}</div>
+          <div className="muted bold small">{line}</div>
+        </div>
+        <Buddy mood="ready" size={96} label="Buddy siap" />
+      </div>
+
+      <div className="row">
+        <div className="card grow center"><div className="h2 tabnum">{sets}</div><div className="tiny muted bold">set total</div></div>
+        <div className="card grow center"><div className="h2 tabnum">± {mins}</div><div className="tiny muted bold">menit</div></div>
+        <div className="card grow center"><div className="h2 tabnum">{ups.length}</div><div className="tiny muted bold">beban naik</div></div>
+      </div>
+
+      <div className="card between">
+        <div>
+          <div className="bold strong">Waktu mepet</div>
+          <div className="small muted">± 35 menit: 4 latihan utama, set dan istirahat dikurangi</div>
+        </div>
+        <Switch on={short} onChange={setShort} label="Waktu mepet" />
+      </div>
+
+      <div className="card list">
+        {plan.map((p, i) => {
+          const ex = getExercise(p.exerciseId);
+          return (
+            <div className="item" key={`${p.exerciseId}-${i}`}>
+              <div className="num">{i + 1}</div>
+              <div className="grow">
+                <div className="bold strong">{ex.name}</div>
+                <div className="small muted">
+                  {p.sets} × {p.repMin}–{p.repMax} · {weightLabel(p.recommendedKg, ex)}
+                </div>
+              </div>
+              {p.trend === "up" && <span className="trend up"><Icon name="up" size={12} />naik</span>}
+              {p.trend === "same" && <span className="trend">tetap</span>}
+              {p.trend === "down" && <span className="trend"><Icon name="down" size={12} />turun</span>}
+              {p.trend === "new" && <span className="trend">baru</span>}
+            </div>
+          );
+        })}
+      </div>
+
+      <button className="btn primary block" disabled={starting} onClick={start}>
+        <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+        Mulai Latihan
+      </button>
+    </main>
+  );
+}

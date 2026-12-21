@@ -1,0 +1,169 @@
+import { useMemo, useState } from "react";
+import { useAppData } from "../app/useData";
+import { go } from "../app/router";
+import { daysAgo, greeting, longDate, minutes, shortDate } from "../app/format";
+import { Buddy } from "../components/Buddy";
+import { Icon } from "../components/Icon";
+import { Sheet } from "../components/ui";
+import { dayHistory } from "../coach/history";
+import { recommendDay, weekStart, weekStreak } from "../coach/recommendDay";
+import { DAY_LABEL, DAY_SHORT, DAY_TITLE } from "../data/routines";
+import type { DayType } from "../data/types";
+import { isIOS, isStandalone } from "../platform/install";
+import { finishSession } from "../session/actions";
+import { fmtKg } from "../coach/progression";
+
+const ORDER_UI: DayType[] = ["push", "pull", "legs"];
+const WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+export function Home() {
+  const data = useAppData();
+  const [selected, setSelected] = useState<DayType | null>(null);
+  const [installOpen, setInstallOpen] = useState(false);
+  const now = useMemo(() => new Date(), []);
+
+  const view = useMemo(() => {
+    if (!data) return null;
+    const hist = dayHistory(data.sessions, data.logs);
+    const rec = recommendDay(hist, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
+    const lastByDay: Record<DayType, string | null> = { push: null, pull: null, legs: null };
+    for (const h of hist) lastByDay[h.dayType] = h.at.toISOString();
+    const ws = weekStart(now).getTime();
+    const thisWeek = hist.filter((h) => h.at.getTime() >= ws);
+    const weekDays = new Map<number, DayType>();
+    for (const h of thisWeek) weekDays.set((h.at.getDay() + 6) % 7, h.dayType);
+    const active = data.sessions.find((s) => s.status === "in_progress") ?? null;
+    const finished = data.sessions.filter((s) => s.status !== "in_progress");
+    const last = finished[finished.length - 1] ?? null;
+    const lastBackup = data.settings.lastBackupAt ? new Date(data.settings.lastBackupAt) : null;
+    const sessionsSinceBackup = finished.filter((s) => !lastBackup || new Date(s.startedAt) > lastBackup).length;
+    const backupDue = sessionsSinceBackup >= 5 || (sessionsSinceBackup > 0 && (!lastBackup ? finished.length >= 3 : now.getTime() - lastBackup.getTime() > 7 * 86_400_000));
+    return { rec, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue };
+  }, [data, now]);
+
+  if (!data || !view) return <div className="screen" />;
+  const day = selected ?? view.rec.dayType;
+  const todayIdx = (now.getDay() + 6) % 7;
+  const standalone = isStandalone();
+
+  const bubble =
+    day === view.rec.dayType
+      ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?`
+      : `Oke, ${DAY_TITLE[day]}. Gas!`;
+
+  return (
+    <main className="screen">
+      <div className="between">
+        <div className="small bold muted">{longDate(now)}</div>
+        {view.streak > 0 && (
+          <div className="pill">
+            <Icon name="flame" size={15} fill="#FFC233" stroke="#1E1E22" width={2} />
+            Streak {view.streak} minggu
+          </div>
+        )}
+      </div>
+
+      {!standalone && (
+        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => setInstallOpen(true)}>
+          <Icon name="download" />
+          <div className="grow">
+            <div className="bold strong">Pasang ke Home Screen</div>
+            <div className="small muted">Biar jalan offline dan datamu aman. Ketuk untuk caranya.</div>
+          </div>
+        </button>
+      )}
+
+      {view.active && (
+        <div className="card dark col">
+          <div className="bold">Sesi {DAY_TITLE[view.active.dayType]} belum selesai.</div>
+          <div className="row">
+            <button className="btn yellow grow" style={{ marginBottom: 5 }} onClick={() => go(`session/${view.active!.id}`)}>Lanjutkan</button>
+            <button className="btn sm" style={{ background: "#3a3a42", color: "#fff" }} onClick={() => void finishSession(view.active!, new Date())}>Akhiri</button>
+          </div>
+        </div>
+      )}
+
+      {view.backupDue && !view.active && (
+        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => go("settings")}>
+          <Icon name="shield" />
+          <div className="grow">
+            <div className="bold strong">Waktunya backup data</div>
+            <div className="small muted">Satu ketuk di Pengaturan, biar latihanmu nggak hilang.</div>
+          </div>
+        </button>
+      )}
+
+      <div className="col" style={{ alignItems: "center", gap: 6 }}>
+        <div className="bubble">{bubble}</div>
+        <Buddy mood="wave" size={180} label="Buddy melambai" />
+      </div>
+
+      <div className="h2">Mau latihan apa hari ini?</div>
+      <div className="daygrid" style={{ marginTop: 6 }}>
+        {ORDER_UI.map((d) => (
+          <button key={d} className={`daybtn ${d === day ? "selected" : ""}`} onClick={() => setSelected(d)} aria-pressed={d === day}>
+            {d === view.rec.dayType && <span className="badge">Saran Coach</span>}
+            <Icon name={d === "push" ? "up" : d === "pull" ? "pull" : "legs"} size={26} stroke={d === day ? "#fff" : "#33333A"} />
+            <span className="name">{DAY_LABEL[d]}</span>
+            <span className="sub">{daysAgo(view.lastByDay[d], now)}</span>
+          </button>
+        ))}
+      </div>
+
+      <button className="btn primary block" onClick={() => go(`preview/${day}`)}>
+        <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+        Mulai {DAY_TITLE[day]}
+      </button>
+
+      <div className="card col">
+        <div className="between">
+          <div className="h2">Minggu ini</div>
+          <div className="small bold muted">{view.thisWeek.length} sesi</div>
+        </div>
+        <div className="week">
+          {WEEK.map((w, i) => {
+            const t = view.weekDays.get(i);
+            return (
+              <div className="d" key={w}>
+                <div className={`dot ${t ? "on" : ""} ${i === todayIdx ? "today" : ""}`}>{t ? DAY_SHORT[t] : ""}</div>
+                {w}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {view.last && (
+        <button className="card between" style={{ border: 0, textAlign: "left" }} onClick={() => go(`history/${view.last!.id}`)}>
+          <div>
+            <div className="label">Sesi terakhir</div>
+            <div className="bold strong">{DAY_TITLE[view.last.dayType]} · {shortDate(new Date(view.last.startedAt))}</div>
+            {view.last.summary && (
+              <div className="small muted">
+                {minutes(view.last.summary.durationSec)} · {fmtKg(view.last.summary.volumeKg)} kg volume
+              </div>
+            )}
+          </div>
+          <Icon name="chev" size={20} stroke="#5E5E66" />
+        </button>
+      )}
+
+      {installOpen && (
+        <Sheet onClose={() => setInstallOpen(false)}>
+          <div className="title">Pasang Gym Buddy</div>
+          {isIOS() ? (
+            <ol className="col" style={{ paddingLeft: 20, margin: 0, fontSize: 16 }}>
+              <li>Buka halaman ini di <b>Safari</b>.</li>
+              <li>Ketuk tombol <b>Share</b> (kotak dengan panah ke atas).</li>
+              <li>Pilih <b>Add to Home Screen</b>, lalu <b>Add</b>.</li>
+            </ol>
+          ) : (
+            <div>Buka menu browser lalu pilih <b>Install app</b> atau <b>Add to Home Screen</b>.</div>
+          )}
+          <div className="card tip small">Data di Safari dan di app yang terpasang itu terpisah. Setelah dipasang, buka Gym Buddy dari ikon di Home Screen saja.</div>
+          <button className="btn block" onClick={() => setInstallOpen(false)}>Oke</button>
+        </Sheet>
+      )}
+    </main>
+  );
+}

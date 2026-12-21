@@ -1,0 +1,69 @@
+import { EXERCISES } from "../data/exercises";
+import type { Session, SetLog } from "../db/types";
+import type { DayHistoryItem } from "./recommendDay";
+import { computeState, type ExerciseSessionLog } from "./progression";
+import type { StateMap } from "./plan";
+
+export function setsPlanned(s: Session): number {
+  return s.plan.reduce((n, it) => n + it.sets, 0);
+}
+
+/** Valid for the day rotation: completed, or abandoned with at least half the sets done. */
+export function isValidSession(s: Session, workSetsDone: number): boolean {
+  if (s.status === "completed") return true;
+  if (s.status === "abandoned") return workSetsDone >= setsPlanned(s) / 2;
+  return false;
+}
+
+export function dayHistory(sessions: Session[], logs: SetLog[]): DayHistoryItem[] {
+  const done = new Map<string, number>();
+  for (const l of logs) if (!l.isWarmup) done.set(l.sessionId, (done.get(l.sessionId) ?? 0) + 1);
+  return sessions
+    .filter((s) => isValidSession(s, done.get(s.id) ?? 0))
+    .map((s) => ({ dayType: s.dayType, at: new Date(s.startedAt) }));
+}
+
+/** Group work sets by exercise, one entry per session. */
+export function exerciseLogs(sessions: Session[], logs: SetLog[], excludeSessionId?: string): Map<string, ExerciseSessionLog[]> {
+  const sessionDate = new Map(sessions.map((s) => [s.id, s.startedAt]));
+  const byKey = new Map<string, ExerciseSessionLog>();
+  for (const l of logs) {
+    if (l.isWarmup || l.sessionId === excludeSessionId) continue;
+    const date = sessionDate.get(l.sessionId);
+    if (!date) continue;
+    const key = `${l.exerciseId}|${l.sessionId}`;
+    let entry = byKey.get(key);
+    if (!entry) {
+      entry = { sessionId: l.sessionId, date, sets: [] };
+      byKey.set(key, entry);
+    }
+    entry.sets.push({
+      setIndex: l.setIndex,
+      weightKg: l.weightKg,
+      reps: l.reps,
+      rir: l.rir,
+      pain: l.pain,
+      targetRepMin: l.targetRepMin,
+      targetRepMax: l.targetRepMax,
+    });
+  }
+  const out = new Map<string, ExerciseSessionLog[]>();
+  for (const [key, entry] of byKey) {
+    const id = key.split("|")[0];
+    entry.sets.sort((a, b) => a.setIndex - b.setIndex);
+    const arr = out.get(id) ?? [];
+    arr.push(entry);
+    out.set(id, arr);
+  }
+  return out;
+}
+
+export function computeStates(sessions: Session[], logs: SetLog[], excludeSessionId?: string): StateMap {
+  const grouped = exerciseLogs(sessions, logs, excludeSessionId);
+  const states: StateMap = {};
+  for (const [id, hist] of grouped) {
+    const ex = EXERCISES[id];
+    if (ex) states[id] = computeState(hist, ex);
+  }
+  return states;
+}

@@ -1,0 +1,59 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "../src/db/db";
+import { applyBackup, buildBackup, parseBackup } from "../src/db/backup";
+import type { Session, SetLog } from "../src/db/types";
+
+const session: Session = {
+  id: "s1",
+  dayType: "push",
+  recommendedDayType: "pull",
+  routineVersion: 4,
+  status: "completed",
+  mode: "normal",
+  startedAt: "2026-12-14T10:00:00.000Z",
+  endedAt: "2026-12-14T11:00:00.000Z",
+  plan: [],
+  currentStep: { itemIdx: 0, setNo: 1, warmupIdx: 0, phase: "summary" },
+};
+const log: SetLog = {
+  id: "l1", sessionId: "s1", exerciseId: "barbell-bench-press", setIndex: 1, isWarmup: false,
+  recommendedWeightKg: null, weightKg: 50, targetRepMin: 6, targetRepMax: 10, reps: 8, rir: "1-2", pain: false,
+  workStartedAt: "2026-12-14T10:05:00.000Z", workEndedAt: "2026-12-14T10:05:40.000Z", restPlannedSec: 150,
+};
+
+beforeEach(async () => {
+  await Promise.all([db.sessions.clear(), db.setLogs.clear(), db.settings.clear()]);
+});
+
+describe("export / import", () => {
+  it("round-trips through JSON and replace", async () => {
+    await db.sessions.put(session);
+    await db.setLogs.put(log);
+    const text = JSON.stringify(await buildBackup());
+    await Promise.all([db.sessions.clear(), db.setLogs.clear()]);
+    const parsed = parseBackup(text);
+    expect(parsed.sessions).toBe(1);
+    expect(parsed.sets).toBe(1);
+    await applyBackup(parsed.backup, "replace");
+    expect(await db.sessions.count()).toBe(1);
+    expect((await db.setLogs.get("l1"))?.weightKg).toBe(50);
+  });
+
+  it("merge does not duplicate the same ids", async () => {
+    await db.sessions.put(session);
+    await db.setLogs.put(log);
+    const parsed = parseBackup(JSON.stringify(await buildBackup()));
+    await applyBackup(parsed.backup, "merge");
+    expect(await db.sessions.count()).toBe(1);
+    expect(await db.setLogs.count()).toBe(1);
+  });
+
+  it("rejects broken files without touching data", async () => {
+    await db.sessions.put(session);
+    expect(() => parseBackup("not json")).toThrow(/bukan file backup/);
+    expect(() => parseBackup(JSON.stringify({ app: "other" }))).toThrow(/bukan file backup/);
+    expect(() => parseBackup(JSON.stringify({ app: "gym-buddy", schemaVersion: 1, exportedAt: "x", data: { sessions: [{ id: 1 }], setLogs: [] } }))).toThrow(/rusak/);
+    expect(await db.sessions.count()).toBe(1);
+  });
+});
