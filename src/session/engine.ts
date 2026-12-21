@@ -42,11 +42,11 @@ export function setWeight(s: Session, kg: number | null): Session {
 }
 
 export function startSet(s: Session, now: number): Session {
-  return withCursor(s, { phase: "running", workStartedAt: now }, ["suggestion", "coachNote", "alertAt", "transitionNote"]);
+  return withCursor(s, { phase: "running", workStartedAt: now }, ["suggestion", "coachNote", "alertAt", "transitionNote", "workEndedAt"]);
 }
 
-export function finishWorkSet(s: Session): Session {
-  return withCursor(s, { phase: "log" });
+export function finishWorkSet(s: Session, now = Date.now()): Session {
+  return withCursor(s, { phase: "log", workEndedAt: now });
 }
 
 /** Move past the current item: rest, then the next item's intro, or the summary. */
@@ -128,7 +128,7 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
     rir,
     pain: false,
     workStartedAt: new Date(s.currentStep.workStartedAt ?? now).toISOString(),
-    workEndedAt: new Date(now).toISOString(),
+    workEndedAt: new Date(s.currentStep.workEndedAt ?? now).toISOString(),
     restPlannedSec: it.restSec,
   };
 

@@ -46,9 +46,11 @@ export function e1rm(weightKg: number, reps: number): number {
 /**
  * Small exercises with a big jump: if one step is more than 10% of the current
  * weight, the top of the rep range goes up to 20 before the weight rises.
+ * Applies to isolation lifts only.
  */
 export function effectiveRepMax(repMax: number, weightKg: number | null, ex: Exercise): number {
-  if (ex.assisted || weightKg == null || weightKg <= 0) return repMax;
+  // Only small (isolation) lifts: a compound row at 30 kg should stay at 8–12.
+  if (ex.assisted || ex.category !== "isolation" || weightKg == null || weightKg <= 0) return repMax;
   return ex.weightIncrementKg / weightKg > 0.1 ? Math.max(repMax, 20) : repMax;
 }
 

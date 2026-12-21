@@ -6,7 +6,6 @@ import { getExercise } from "../data/exercises";
 import { DAY_TITLE } from "../data/routines";
 import { MUSCLE_LABEL } from "../data/muscles";
 import { go } from "../app/router";
-import { minutes } from "../app/format";
 import { Buddy } from "../components/Buddy";
 import { Icon } from "../components/Icon";
 import { Progress, RepStepper, Sheet, TimerRing, WeightStepper, fmtClock, useNow } from "../components/ui";
@@ -25,7 +24,7 @@ export function SessionScreen({ id }: { id: string }) {
   const [s, setS] = useState<Session | null | undefined>(undefined);
   const [states, setStates] = useState<StateMap>({});
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "pain" | "swap">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "end" | "pain" | "swap">(null);
   const busy = useRef(false);
   const unlocked = useRef(false);
   const now = useNow(250);
@@ -224,7 +223,7 @@ export function SessionScreen({ id }: { id: string }) {
     );
   } else if (phase === "running" || phase === "log") {
     const started = s.currentStep.workStartedAt ?? now;
-    const elapsed = (now - started) / 1000;
+    const elapsed = ((phase === "log" ? (s.currentStep.workEndedAt ?? now) : now) - started) / 1000;
     const countdown = settings.workTimerMode === "countdown" && !warm;
     const left = settings.workTimerSec - elapsed;
     const w = warm ? it.warmups[s.currentStep.warmupIdx] : null;
@@ -259,7 +258,7 @@ export function SessionScreen({ id }: { id: string }) {
                 if (w) {
                   const r = E.completeWarmupSet(s, Date.now());
                   await commit(r.session, r.log);
-                } else await commit(E.finishWorkSet(s));
+                } else await commit(E.finishWorkSet(s, Date.now()));
               })
             }
           >
@@ -271,7 +270,8 @@ export function SessionScreen({ id }: { id: string }) {
           <LogSheet
             key={`${s.currentStep.itemIdx}-${s.currentStep.setNo}`}
             s={s}
-            elapsedSec={Math.round(((Date.now() - started) / 1000))}
+            elapsedSec={Math.round(((s.currentStep.workEndedAt ?? now) - started) / 1000)}
+            fromLast={!!st}
             prefill={st?.lastReps[s.currentStep.setNo] ?? lastRepsFallback(st?.lastReps, s.currentStep.setNo) ?? it.repMin}
             onPain={() => setSheet("pain")}
             onSave={(reps, rir) =>
@@ -359,8 +359,17 @@ export function SessionScreen({ id }: { id: string }) {
               Lewati {ex.name}
             </button>
           )}
+          <button className="btn block white" onClick={() => setSheet("end")}>Akhiri sesi sekarang</button>
+          <button className="btn block ghost" onClick={() => go("")}>Ke Home (sesi tetap tersimpan)</button>
+        </Sheet>
+      )}
+
+      {sheet === "end" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <div className="h2">Akhiri sesi sekarang?</div>
+          <div className="small muted">Set yang sudah dicatat tetap tersimpan. Latihan yang belum dikerjakan tidak dihitung gagal.</div>
           <button
-            className="btn block white"
+            className="btn block primary"
             onClick={() =>
               act(async () => {
                 setSheet(null);
@@ -370,9 +379,9 @@ export function SessionScreen({ id }: { id: string }) {
               })
             }
           >
-            Akhiri sesi sekarang
+            Ya, akhiri
           </button>
-          <button className="btn block ghost" onClick={() => go("")}>Ke Home (sesi tetap tersimpan)</button>
+          <button className="btn ghost" onClick={() => setSheet(null)}>Lanjut latihan</button>
         </Sheet>
       )}
 
@@ -500,7 +509,7 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
   );
 }
 
-function LogSheet({ s, elapsedSec, prefill, onSave, onPain }: { s: Session; elapsedSec: number; prefill: number; onSave: (reps: number, rir: Rir) => void; onPain: () => void }) {
+function LogSheet({ s, elapsedSec, prefill, fromLast, onSave, onPain }: { s: Session; elapsedSec: number; prefill: number; fromLast: boolean; onSave: (reps: number, rir: Rir) => void; onPain: () => void }) {
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const [reps, setReps] = useState(prefill);
@@ -514,7 +523,7 @@ function LogSheet({ s, elapsedSec, prefill, onSave, onPain }: { s: Session; elap
       <div className="col">
         <div className="h2 center">Berapa rep berhasil?</div>
         <RepStepper value={reps} onChange={setReps} />
-        <div className="tiny muted center bold">Terisi dari sesi lalu · target {it.repMin}–{E.targetRepMax(it, it.currentKg)}</div>
+        <div className="tiny muted center bold">{fromLast ? "Terisi dari sesi lalu" : "Ubah sesuai rep yang berhasil"} · target {it.repMin}–{E.targetRepMax(it, it.currentKg)}</div>
       </div>
       <div className="col">
         <div className="h2 center">Masih kuat berapa rep lagi?</div>
@@ -645,7 +654,6 @@ function SummaryView({ s, onDone }: { s: Session; onDone: () => void }) {
       >
         Selesai
       </button>
-      {sum && <div className="tiny muted center">Durasi {minutes(sum.durationSec)}</div>}
     </main>
   );
 }

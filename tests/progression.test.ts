@@ -85,6 +85,7 @@ describe("helpers", () => {
     expect(effectiveRepMax(10, 60, bench)).toBe(10);
     expect(effectiveRepMax(20, 6, lateral)).toBe(20);
     expect(effectiveRepMax(12, null, bench)).toBe(12);
+    expect(effectiveRepMax(12, 30, getExercise("chest-supported-row"))).toBe(12);
   });
 
   it("lighter start after a long break", () => {

@@ -52,6 +52,7 @@ export interface Cursor {
   warmupIdx: number;
   phase: Phase;
   workStartedAt?: number;
+  workEndedAt?: number;
   restStartedAt?: number;
   restEndsAt?: number;
   restTotalSec?: number;

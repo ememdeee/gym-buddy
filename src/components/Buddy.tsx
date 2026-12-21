@@ -123,7 +123,6 @@ export function Buddy({ mood = "idle", size = 160, label }: { mood?: BuddyMood; 
           <path d="M8 8l1.6 4.8 4.8 1.6-4.8 1.6L8 20.8l-1.6-4.8L1.6 14.4l4.8-1.6z" fill="#FFC233" stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
         </g>
       )}
-      {bottle}
       {arms}
       <g className="buddy-body">
         <path d="M60 14C92 14 108 40 108 66C108 90 88 100 60 100C32 100 12 90 12 66C12 40 28 14 60 14Z" fill={body} stroke={INK} strokeWidth="3" />
@@ -137,6 +136,7 @@ export function Buddy({ mood = "idle", size = 160, label }: { mood?: BuddyMood; 
         <ellipse cx="85" cy="79" rx="7" ry="4" fill="#FFA3A3" opacity=".85" />
         {face}
       </g>
+      {bottle}
       {mood === "rest" && <ellipse cx="96" cy="80" rx="8" ry="7" fill={body} stroke={INK} strokeWidth="3" />}
     </svg>
   );
