@@ -56,6 +56,18 @@ export function uuid(): string {
   });
 }
 
+/**
+ * Drop default swaps that no longer apply after a recipe change, e.g. after
+ * Pec Deck became the default instead of Cable Fly.
+ */
+export async function cleanSwaps(routineExerciseIds: Set<string>): Promise<void> {
+  const s = await db.settings.get("singleton");
+  if (!s?.exerciseSwaps) return;
+  const next: Record<string, string> = {};
+  for (const [from, to] of Object.entries(s.exerciseSwaps)) if (routineExerciseIds.has(from) && from !== to) next[from] = to;
+  if (Object.keys(next).length !== Object.keys(s.exerciseSwaps).length) await db.settings.put({ ...s, exerciseSwaps: next });
+}
+
 /** Ask the browser to keep our data. No dialog on iOS. */
 export async function requestPersistence(): Promise<void> {
   try {

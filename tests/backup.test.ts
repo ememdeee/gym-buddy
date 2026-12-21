@@ -57,3 +57,14 @@ describe("export / import", () => {
     expect(await db.sessions.count()).toBe(1);
   });
 });
+
+describe("recipe change cleanup", () => {
+  it("drops a default swap whose exercise is no longer in a recipe", async () => {
+    const { cleanSwaps, getSettings, saveSettings } = await import("../src/db/db");
+    const { ROUTINES } = await import("../src/data/routines");
+    await saveSettings({ exerciseSwaps: { "cable-fly": "pec-deck", "chest-supported-row": "one-arm-dumbbell-row" } });
+    await cleanSwaps(new Set(Object.values(ROUTINES).flatMap((r) => r.items.map((i) => i.exerciseId))));
+    expect((await getSettings()).exerciseSwaps).toEqual({ "chest-supported-row": "one-arm-dumbbell-row" });
+    expect(ROUTINES.push.items[4].exerciseId).toBe("pec-deck");
+  });
+});

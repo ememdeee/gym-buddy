@@ -358,8 +358,8 @@ const list: Exercise[] = [
   },
   {
     id: "pec-deck",
-    name: "Pec Deck",
-    description: "Duduk di mesin, rapatkan lengan ke depan dada.",
+    name: "Pec Deck (Butterfly)",
+    description: "Duduk di mesin pec deck (sering disebut butterfly), rapatkan lengan ke depan dada.",
     cues: ["Siku sedikit ditekuk.", "Remas dada saat pegangan bertemu."],
     commonMistakes: ["Bahu maju membulat."],
     primaryMuscles: ["chest"],

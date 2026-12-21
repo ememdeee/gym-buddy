@@ -3,7 +3,7 @@ import type { DayType, Routine } from "./types";
 export const ROUTINES: Record<DayType, Routine> = {
   push: {
     dayType: "push",
-    version: 4,
+    version: 5,
     title: "Push Day",
     muscles: "dada, bahu, trisep",
     items: [
@@ -11,7 +11,7 @@ export const ROUTINES: Record<DayType, Routine> = {
       { exerciseId: "incline-dumbbell-press", sets: 3, repMin: 8, repMax: 12, restSec: 90, alternativeExerciseIds: ["incline-machine-press"] },
       { exerciseId: "seated-dumbbell-shoulder-press", sets: 2, repMin: 8, repMax: 12, restSec: 90, alternativeExerciseIds: ["machine-shoulder-press"] },
       { exerciseId: "dumbbell-lateral-raise", sets: 4, repMin: 12, repMax: 20, restSec: 60, alternativeExerciseIds: ["cable-lateral-raise"] },
-      { exerciseId: "cable-fly", sets: 2, repMin: 12, repMax: 15, restSec: 60, alternativeExerciseIds: ["pec-deck"] },
+      { exerciseId: "pec-deck", sets: 2, repMin: 12, repMax: 15, restSec: 60, alternativeExerciseIds: ["cable-fly"] },
       { exerciseId: "triceps-rope-pushdown", sets: 3, repMin: 10, repMax: 15, restSec: 60, alternativeExerciseIds: ["straight-bar-pushdown"] },
       { exerciseId: "overhead-cable-triceps-extension", sets: 2, repMin: 10, repMax: 15, restSec: 60, alternativeExerciseIds: ["dumbbell-overhead-extension"] },
       { exerciseId: "face-pull", sets: 2, repMin: 12, repMax: 20, restSec: 60, alternativeExerciseIds: ["band-pull-apart"] },

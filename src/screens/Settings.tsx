@@ -7,9 +7,12 @@ import { saveSettings } from "../db/db";
 import type { Settings } from "../db/types";
 import { APP_VERSION, applyBackup, backupFileName, buildBackup, deleteAllData, markBackedUp, parseBackup, shareOrDownload, type ParsedBackup } from "../db/backup";
 import { getExercise } from "../data/exercises";
+import { ROUTINES } from "../data/routines";
 import { wakeLockSupported } from "../platform/wakeLock";
 import { isStandalone } from "../platform/install";
 import { checkForUpdate } from "../platform/updates";
+
+const ROUTINE_IDS = new Set(Object.values(ROUTINES).flatMap((r) => r.items.map((i) => i.exerciseId)));
 
 export function SettingsScreen() {
   const data = useAppData();
@@ -59,7 +62,7 @@ export function SettingsScreen() {
     setMsg("Import selesai. Datamu sudah kembali.");
   };
 
-  const swaps = Object.entries(st.exerciseSwaps);
+  const swaps = Object.entries(st.exerciseSwaps).filter(([from, to]) => from !== to && ROUTINE_IDS.has(from));
 
   return (
     <main className="screen">
@@ -84,13 +87,9 @@ export function SettingsScreen() {
 
       <section className="card">
         <div className="h2">Timer</div>
-        <div className="setting">
-          <div>
-            <div className="bold strong">Timer saat set</div>
-            <div className="small muted">{st.workTimerMode === "countUp" ? "Stopwatch hitung naik" : `Hitung mundur ${st.workTimerSec} detik`}</div>
-          </div>
-        </div>
-        <div className="chips">
+        <div className="subhead">Timer saat set</div>
+        <div className="small muted">{st.workTimerMode === "countUp" ? "Stopwatch hitung naik, tekan Selesai kapan saja." : `Hitung mundur ${st.workTimerSec} detik.`}</div>
+        <div className="optgrid two">
           <button className={`chip ${st.workTimerMode === "countUp" ? "on" : ""}`} onClick={() => set({ workTimerMode: "countUp" })}>Stopwatch</button>
           {[45, 60, 90].map((sec) => (
             <button key={sec} className={`chip ${st.workTimerMode === "countdown" && st.workTimerSec === sec ? "on" : ""}`} onClick={() => set({ workTimerMode: "countdown", workTimerSec: sec })}>
@@ -98,11 +97,10 @@ export function SettingsScreen() {
             </button>
           ))}
         </div>
-        <div className="setting" style={{ marginTop: 8 }}>
-          <div className="bold strong">Lama istirahat</div>
-        </div>
-        <div className="chips">
-          {[[0.75, "Lebih pendek"], [1, "Sesuai resep"], [1.25, "Lebih panjang"]].map(([v, l]) => (
+        <div className="subhead" style={{ marginTop: 18 }}>Lama istirahat</div>
+        <div className="small muted">{st.restMultiplier < 1 ? "25% lebih pendek dari resep." : st.restMultiplier > 1 ? "25% lebih panjang dari resep." : "Sesuai resep tiap latihan."}</div>
+        <div className="optgrid three">
+          {[[0.75, "Pendek"], [1, "Normal"], [1.25, "Panjang"]].map(([v, l]) => (
             <button key={String(v)} className={`chip ${st.restMultiplier === v ? "on" : ""}`} onClick={() => set({ restMultiplier: v as number })}>{l}</button>
           ))}
         </div>
