@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useAppData } from "../app/useData";
 import { daysAgo, longDate } from "../app/format";
 import { Icon } from "../components/Icon";
-import { Sheet, Switch } from "../components/ui";
+import { Sheet, Switch, Toast } from "../components/ui";
 import { saveSettings } from "../db/db";
 import type { Settings } from "../db/types";
 import { APP_VERSION, applyBackup, backupFileName, buildBackup, deleteAllData, markBackedUp, parseBackup, shareOrDownload, type ParsedBackup } from "../db/backup";
@@ -64,12 +64,7 @@ export function SettingsScreen() {
   return (
     <main className="screen">
       <div className="title">Pengaturan</div>
-      {msg && (
-        <div className="card tip between">
-          <span className="small bold strong">{msg}</span>
-          <button className="iconbtn" style={{ background: "transparent" }} aria-label="Tutup" onClick={() => setMsg(null)}><Icon name="x" size={18} /></button>
-        </div>
-      )}
+      {msg && <Toast text={msg} onClose={() => setMsg(null)} />}
 
       <section className="card">
         <div className="h2">Data</div>
@@ -116,7 +111,7 @@ export function SettingsScreen() {
       <section className="card">
         <div className="h2">Suara dan layar</div>
         <div className="setting">
-          <div><div className="bold strong">Bunyi timer</div><div className="small muted">Beep 3 detik terakhir, ding saat istirahat habis. Bunyi di atas musik, tidak menghentikannya.</div></div>
+          <div><div className="bold strong">Bunyi timer</div><div className="small muted">Tik-tik 5 detik terakhir istirahat, lalu ding. Bunyi di atas musik, tidak menghentikannya. Tidak terdengar kalau iPhone dalam mode silent.</div></div>
           <Switch on={st.soundOn} onChange={(v) => set({ soundOn: v })} label="Bunyi timer" />
         </div>
         <div className="setting">
@@ -173,7 +168,7 @@ export function SettingsScreen() {
             setChecking(false);
             setMsg(
               r === "found"
-                ? "Versi baru ketemu. Ketuk Update di atas layar."
+                ? "Versi baru ketemu. Ketuk Update di notifikasi atas."
                 : r === "none"
                   ? `Sudah versi terbaru (${APP_VERSION}).`
                   : r === "offline"

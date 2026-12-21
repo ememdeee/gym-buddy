@@ -15,7 +15,7 @@ import { fmtKg } from "../coach/progression";
 import { weightLabel } from "../coach/plan";
 import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
-import { beep, ding, setSoundEnabled, unlockAudio } from "../platform/audio";
+import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
 
 const CHEERS = ["Fokus teknik, napas teratur. Gas!", "Ayo! Pelan turun, kuat naik!", "Kamu pasti bisa!", "Satu rep lagi, satu rep lagi!", "Kontrol gerakannya, mantap!"];
@@ -74,14 +74,14 @@ export function SessionScreen({ id }: { id: string }) {
     [],
   );
 
-  // Rest timer: beeps in the last 3 seconds, ding + banner at the end.
+  // Rest timer: "tik" every second for the last 5 seconds, ding + banner at the end.
   const lastBeep = useRef<number | null>(null);
   useEffect(() => {
     if (!s || s.status !== "in_progress" || s.currentStep.phase !== "rest" || !s.currentStep.restEndsAt) return;
     const remaining = Math.ceil((s.currentStep.restEndsAt - now) / 1000);
-    if (remaining <= 3 && remaining >= 1 && lastBeep.current !== remaining) {
+    if (remaining <= 5 && remaining >= 1 && lastBeep.current !== remaining) {
       lastBeep.current = remaining;
-      beep();
+      tick();
     }
     if (now >= s.currentStep.restEndsAt) {
       lastBeep.current = null;
@@ -131,6 +131,7 @@ export function SessionScreen({ id }: { id: string }) {
   const progress = E.completedWorkSetsBefore(s) / Math.max(1, E.plannedWorkSets(s));
   const warm = E.inWarmup(s);
   const st = states[it.exerciseId];
+  const remainingItems = s.plan.filter((p, i) => i >= s.currentStep.itemIdx && !p.skipped && !p.painStopped).length;
 
   const header = (
     <div className="col" style={{ gap: 8 }}>
@@ -141,7 +142,7 @@ export function SessionScreen({ id }: { id: string }) {
         <div className="small bold muted">
           {phase === "warmup" ? DAY_TITLE[s.dayType] : `Latihan ${s.currentStep.itemIdx + 1} dari ${totalItems}`}
         </div>
-        <div style={{ width: 44 }} />
+        <button className="linkbtn" onClick={() => setSheet("end")}>Akhiri</button>
       </div>
       <Progress value={progress} />
     </div>
@@ -366,10 +367,37 @@ export function SessionScreen({ id }: { id: string }) {
 
       {sheet === "end" && (
         <Sheet onClose={() => setSheet(null)}>
-          <div className="h2">Akhiri sesi sekarang?</div>
-          <div className="small muted">Set yang sudah dicatat tetap tersimpan. Latihan yang belum dikerjakan tidak dihitung gagal.</div>
+          <div className="row">
+            <Buddy mood="ready" size={64} />
+            <div className="col" style={{ gap: 4 }}>
+              <div className="h2">Yakin mau selesai sekarang?</div>
+              <div className="small muted">
+                {remainingItems > 1
+                  ? `Masih ada ${remainingItems} latihan. Kalau capek, lewati ${ex.name} saja dan lanjut ke yang berikutnya. Nggak harus berhenti semua kok.`
+                  : remainingItems === 1
+                    ? `Tinggal ${ex.name} saja. Satu set lagi juga sudah bagus.`
+                    : "Set yang sudah dicatat tetap tersimpan."}
+              </div>
+            </div>
+          </div>
+          <button className="btn block primary" onClick={() => setSheet(null)}>Lanjut latihan</button>
+          {phase !== "warmup" && remainingItems > 1 && (
+            <button
+              className="btn block white"
+              onClick={() =>
+                act(async () => {
+                  setSheet(null);
+                  const r = E.skipCurrentExercise(s, Date.now());
+                  await commit(r.session, null, r.done);
+                })
+              }
+            >
+              Lewati {ex.name} saja
+            </button>
+          )}
+          <div className="tiny muted center">Set yang sudah dikerjakan tetap tersimpan, dan latihan yang dilewati tidak dihitung gagal.</div>
           <button
-            className="btn block primary"
+            className="btn ghost"
             onClick={() =>
               act(async () => {
                 setSheet(null);
@@ -379,9 +407,8 @@ export function SessionScreen({ id }: { id: string }) {
               })
             }
           >
-            Ya, akhiri
+            Selesai sekarang
           </button>
-          <button className="btn ghost" onClick={() => setSheet(null)}>Lanjut latihan</button>
         </Sheet>
       )}
 
@@ -501,10 +528,13 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
         </div>
       )}
 
-      <button className="btn primary block" disabled={it.currentKg == null} onClick={onReady}>
-        {it.currentKg == null ? "Isi beban dulu" : it.warmups.length > 0 ? "Siap, mulai pemanasan" : "Siap"}
-      </button>
       <button className="btn ghost" onClick={onSkip}>Lewati latihan ini</button>
+      <div style={{ height: 70 }} />
+      <div className="actionbar">
+        <button className="btn primary block" disabled={it.currentKg == null} onClick={onReady}>
+          {it.currentKg == null ? "Isi beban dulu" : it.warmups.length > 0 ? "Siap, mulai pemanasan" : "Siap"}
+        </button>
+      </div>
     </>
   );
 }

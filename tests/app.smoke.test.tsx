@@ -53,8 +53,32 @@ describe("app smoke test", () => {
     expect(log.weightKg).toBe(60);
     expect(log.reps).toBe(6);
     expect(log.rir).toBe("1-2");
-    await click(/Lewati/);
+    await click(/^Lewati$/);
     await screen.findByText(/Set 2 dari 3/);
+    // "Akhiri" asks first and offers to keep going
+    await click(/^Akhiri$/);
+    await screen.findByText(/Yakin mau selesai sekarang/);
+    await click(/Lanjut latihan/);
+    expect(screen.queryByText(/Yakin mau selesai sekarang/)).toBeNull();
+  });
+
+  it("after training today, Home says rest and asks before a second session", async () => {
+    await db.sessions.clear();
+    await db.setLogs.clear();
+    const now = new Date();
+    await db.sessions.put({
+      id: "today", dayType: "push", recommendedDayType: "push", routineVersion: 4, status: "completed", mode: "normal",
+      startedAt: new Date(now.getTime() - 60_000).toISOString(), endedAt: now.toISOString(), plan: [],
+      currentStep: { itemIdx: 0, setNo: 1, warmupIdx: 0, phase: "summary" },
+    });
+    window.location.hash = "";
+    render(<App />);
+    await screen.findByText(/Push Day hari ini sudah beres/);
+    expect(screen.getByText("Besok")).toBeTruthy();
+    await click(/Tetap latihan/);
+    await screen.findByText(/Yakin mau latihan lagi hari ini/);
+    await click(/Istirahat dulu/);
+    expect(screen.queryByText(/Yakin mau latihan lagi hari ini/)).toBeNull();
   });
 
   it("opens history and settings", async () => {

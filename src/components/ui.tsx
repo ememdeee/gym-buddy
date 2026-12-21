@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtKg, roundTo } from "../coach/progression";
 
 export function Sheet({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
@@ -8,6 +8,21 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose?: ()
         <div className="grab" />
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Floating message at the top of the screen, wherever the page is scrolled. */
+export function Toast({ text, onClose, ms = 4000 }: { text: string; onClose: () => void; ms?: number }) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const t = setTimeout(() => close.current(), ms);
+    return () => clearTimeout(t);
+  }, [text, ms]);
+  return (
+    <div className="toast auto" role="status" onClick={onClose}>
+      <span>{text}</span>
     </div>
   );
 }

@@ -20,6 +20,7 @@ export function Home() {
   const data = useAppData();
   const [selected, setSelected] = useState<DayType | null>(null);
   const [installOpen, setInstallOpen] = useState(false);
+  const [confirmAgain, setConfirmAgain] = useState(false);
   const now = useMemo(() => new Date(), []);
 
   const view = useMemo(() => {
@@ -38,18 +39,32 @@ export function Home() {
     const lastBackup = data.settings.lastBackupAt ? new Date(data.settings.lastBackupAt) : null;
     const sessionsSinceBackup = finished.filter((s) => !lastBackup || new Date(s.startedAt) > lastBackup).length;
     const backupDue = sessionsSinceBackup >= 5 || (sessionsSinceBackup > 0 && (!lastBackup ? finished.length >= 3 : now.getTime() - lastBackup.getTime() > 7 * 86_400_000));
-    return { rec, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue };
+    // Already trained today? Then the coach says rest, and recommends tomorrow's day.
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    const doneToday = hist.filter((h) => h.at.getTime() >= today.getTime()).map((h) => h.dayType);
+    const tomorrow = new Date(today.getTime() + 32 * 3_600_000); // tomorrow 08:00
+    const recTomorrow = doneToday.length ? recommendDay(hist, tomorrow, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays }) : null;
+    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue };
   }, [data, now]);
 
   if (!data || !view) return <div className="screen" />;
-  const day = selected ?? view.rec.dayType;
+  const resting = view.doneToday.length > 0;
+  const suggested = view.recTomorrow?.dayType ?? view.rec.dayType;
+  const day = selected ?? suggested;
   const todayIdx = (now.getDay() + 6) % 7;
   const standalone = isStandalone();
+  const doneNames = view.doneToday.map((d) => DAY_TITLE[d]).join(" dan ");
 
-  const bubble =
-    day === view.rec.dayType
-      ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?`
-      : `Oke, ${DAY_TITLE[day]}. Gas!`;
+  let bubble: string;
+  if (resting) {
+    bubble = selected
+      ? `Hari ini kamu sudah ${doneNames}. Istirahat lebih bagus, ${DAY_TITLE[day]} besok ya?`
+      : `${doneNames} hari ini sudah beres! Sekarang istirahat, otot tumbuh waktu pemulihan. Besok ${DAY_TITLE[suggested]} ya.`;
+  } else {
+    bubble = day === view.rec.dayType ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?` : `Oke, ${DAY_TITLE[day]}. Gas!`;
+  }
+  const startDay = () => (resting ? setConfirmAgain(true) : go(`preview/${day}`));
 
   return (
     <main className="screen">
@@ -95,14 +110,14 @@ export function Home() {
 
       <div className="col" style={{ alignItems: "center", gap: 6 }}>
         <div className="bubble">{bubble}</div>
-        <Buddy mood="wave" size={180} label="Buddy melambai" />
+        <Buddy mood={resting ? "rest" : "wave"} size={180} label={resting ? "Buddy istirahat" : "Buddy melambai"} />
       </div>
 
-      <div className="h2">Mau latihan apa hari ini?</div>
+      <div className="h2">{resting ? "Latihan berikutnya" : "Mau latihan apa hari ini?"}</div>
       <div className="daygrid" style={{ marginTop: 6 }}>
         {ORDER_UI.map((d) => (
           <button key={d} className={`daybtn ${d === day ? "selected" : ""}`} onClick={() => setSelected(d)} aria-pressed={d === day}>
-            {d === view.rec.dayType && <span className="badge">Saran Coach</span>}
+            {d === suggested && <span className="badge">{resting ? "Besok" : "Saran Coach"}</span>}
             <Icon name={d === "push" ? "up" : d === "pull" ? "pull" : "legs"} size={26} stroke={d === day ? "#fff" : "#33333A"} />
             <span className="name">{DAY_LABEL[d]}</span>
             <span className="sub">{daysAgo(view.lastByDay[d], now)}</span>
@@ -110,10 +125,16 @@ export function Home() {
         ))}
       </div>
 
-      <button className="btn primary block" onClick={() => go(`preview/${day}`)}>
-        <Icon name="play" size={20} fill="#fff" stroke="#fff" />
-        Mulai {DAY_TITLE[day]}
-      </button>
+      {resting ? (
+        <button className="btn white block" onClick={startDay}>
+          Tetap latihan {DAY_TITLE[day]} hari ini
+        </button>
+      ) : (
+        <button className="btn primary block" onClick={startDay}>
+          <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+          Mulai {DAY_TITLE[day]}
+        </button>
+      )}
 
       <div className="card col">
         <div className="between">
@@ -146,6 +167,32 @@ export function Home() {
           </div>
           <Icon name="chev" size={20} stroke="#5E5E66" />
         </button>
+      )}
+
+      {confirmAgain && (
+        <Sheet onClose={() => setConfirmAgain(false)}>
+          <div className="row">
+            <Buddy mood="rest" size={70} />
+            <div className="col" style={{ gap: 4 }}>
+              <div className="h2">Yakin mau latihan lagi hari ini?</div>
+              <div className="small muted">
+                {view.doneToday.includes(day)
+                  ? `Kamu sudah ${DAY_TITLE[day]} hari ini. Otot yang sama butuh sekitar 48 jam untuk pulih, jadi latihan lagi sekarang malah bisa menghambat progres.`
+                  : `Kamu sudah ${doneNames} hari ini. Badan butuh istirahat juga supaya besok lebih kuat. Kalau memang masih segar, boleh kok.`}
+              </div>
+            </div>
+          </div>
+          <button className="btn primary block" onClick={() => setConfirmAgain(false)}>Istirahat dulu</button>
+          <button
+            className="btn block white"
+            onClick={() => {
+              setConfirmAgain(false);
+              go(`preview/${day}`);
+            }}
+          >
+            Tetap latihan {DAY_TITLE[day]}
+          </button>
+        </Sheet>
       )}
 
       {installOpen && (

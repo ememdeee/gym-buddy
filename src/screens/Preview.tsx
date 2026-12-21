@@ -50,7 +50,7 @@ export function Preview({ day }: { day: DayType }) {
   };
 
   return (
-    <main className="screen">
+    <main className="screen withbar">
       <div className="between">
         <button className="iconbtn" aria-label="Kembali" onClick={() => go("")}>
           <Icon name="back" />
@@ -101,10 +101,12 @@ export function Preview({ day }: { day: DayType }) {
         })}
       </div>
 
-      <button className="btn primary block" disabled={starting} onClick={start}>
-        <Icon name="play" size={20} fill="#fff" stroke="#fff" />
-        Mulai Latihan
-      </button>
+      <div className="actionbar">
+        <button className="btn primary block" disabled={starting} onClick={start}>
+          <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+          Mulai Latihan
+        </button>
+      </div>
     </main>
   );
 }

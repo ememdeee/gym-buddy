@@ -71,6 +71,11 @@ export function beep() {
   if (ready()) tone(880, 0.12);
 }
 
+/** Short "tik" for the countdown at the end of a rest. */
+export function tick() {
+  if (ready()) tone(1300, 0.06, 0.35);
+}
+
 export function ding() {
   if (!ready()) return;
   tone(1046, 0.25, 0.3);
