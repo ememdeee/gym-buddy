@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restMultiplier: 1,
   soundOn: true,
   beepOverMusic: false,
+  clockTimer: "off",
   keepScreenOn: true,
   mascotName: "Buddy",
   lastBackupAt: null,

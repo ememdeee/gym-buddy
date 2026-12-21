@@ -42,7 +42,7 @@ export function setWeight(s: Session, kg: number | null): Session {
 }
 
 export function startSet(s: Session, now: number): Session {
-  return withCursor(s, { phase: "running", workStartedAt: now }, ["suggestion", "coachNote", "alertAt", "transitionNote", "workEndedAt"]);
+  return withCursor(s, { phase: "running", workStartedAt: now }, ["suggestion", "coachNote", "alertAt", "transitionNote", "workEndedAt", "clockTimerStarted"]);
 }
 
 export function finishWorkSet(s: Session, now = Date.now()): Session {
