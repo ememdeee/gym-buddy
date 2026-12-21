@@ -11,6 +11,7 @@
 > - Notifikasi cukup **di dalam app**. Push notification dari server dihapus dari rencana.
 > - Maskot **mochi** disetujui (nama belum ditentukan).
 > - **Tanpa dark mode.**
+> - Alat di gym: semua latihan resep v0.1 tersedia (lateral raise pakai dumbbell).
 > Bagian yang ditandai **💡 Saran** adalah rekomendasi dari Claude yang beda atau menambah dari yang kamu jelaskan. Kamu yang putuskan.
 > Pertanyaan yang perlu kamu jawab ada di [bagian 15](#15-pertanyaan-terbuka).
 
@@ -374,7 +375,7 @@ interface Routine {
 ### 7.2 Resep usulan
 
 Durasi target sekitar **55–70 menit** per sesi. Format: set × repetisi, istirahat.
-Ini resep PPL untuk tingkat pemula–menengah, dengan Pull difokuskan ke upper back. **Masih menunggu kamu cek alat yang ada di gym-mu** (bagian 15).
+Ini resep PPL untuk tingkat pemula–menengah, dengan Pull difokuskan ke upper back. **Alat sudah kamu cek (21 Des 2026): semua latihan di resep v0.1 bisa dikerjakan di gym-mu.** Lateral raise pakai dumbbell, lat pulldown pakai mesin. Asumsi: tidak ada cedera yang perlu dihindari.
 
 #### Push Day (dada, bahu, trisep)
 
@@ -383,13 +384,13 @@ Ini resep PPL untuk tingkat pemula–menengah, dengan Pull difokuskan ke upper b
 | 1 | Barbell Bench Press | 3 × 6–10 | 120 dtk | + 2 set pemanasan otomatis |
 | 2 | Incline Dumbbell Press | 3 × 8–12 | 90 dtk | |
 | 3 | Seated Dumbbell Shoulder Press | 3 × 8–12 | 90 dtk | |
-| 4 | Cable Lateral Raise (atau Dumbbell) | 3 × 12–15 | 60 dtk | |
+| 4 | Dumbbell Lateral Raise | 3 × 12–15 | 60 dtk | |
 | 5 | Triceps Rope Pushdown | 3 × 10–15 | 60 dtk | |
 | 6 | Overhead Cable Triceps Extension | 2 × 10–15 | 60 dtk | |
 
 #### Pull Day (punggung, bahu belakang, bisep) — fokus upper back
 
-**💡 Saran v0.2:** karena targetmu membesarkan upper back, resep Pull aku ubah supaya latihan punggung atas (rhomboid, trapezius tengah, bahu belakang) dikerjakan **paling awal saat tenaga masih penuh**, dan volumenya ditambah. Resep lama ada di bawahnya sebagai pembanding. Tetap menunggu kamu cek alat di gym.
+**💡 Saran v0.2:** karena targetmu membesarkan upper back, resep Pull aku ubah supaya latihan punggung atas (rhomboid, trapezius tengah, bahu belakang) dikerjakan **paling awal saat tenaga masih penuh**, dan volumenya ditambah. Resep lama ada di bawahnya sebagai pembanding. Yang **belum dicek alatnya** di gym-mu: alat untuk Chest-Supported Row (mesin row, T-bar, atau bangku miring + dumbbell) dan mesin Reverse Pec Deck. Kalau tidak ada mesin pec deck, penggantinya Bent-Over Dumbbell Rear Delt Fly.
 
 | # | Latihan | Set × Rep | Istirahat | Catatan |
 |---|---|---|---|---|
@@ -552,7 +553,7 @@ selain itu (di tengah rentang):
 |---|---|
 | Barbell latihan atas (bench, row) | 2,5 kg |
 | Barbell kaki (squat, RDL) | 5 kg |
-| Dumbbell | 2 kg per tangan (atau sesuai dumbbell di gym-mu) |
+| Dumbbell | 2 kg per tangan (asumsi; tinggal diubah per latihan kalau dumbbell di gym-mu beda) |
 | Mesin / cable | 5 kg (atau sesuai pelat mesin) |
 
 ### 9.3 Penyesuaian di tengah sesi
@@ -876,6 +877,7 @@ Kebiasaan kerja:
 | 1 | Timer kerja | Stopwatch hitung naik + isi repetisi (countdown jadi opsi) |
 | 2 | Beban awal | Tidak diisi di depan; diminta saat pertama kali mengerjakan tiap latihan, tanpa angka 0 palsu (bagian 9.5) |
 | 3 | Frekuensi | Tidak ada target; dihitung dari data minggu ini, prioritas upper back, reset ke Pull setelah absen 7+ hari (bagian 8) |
+| 4 | Alat di gym | Semua alat resep v0.1 ada; lateral raise pakai dumbbell, lat pulldown pakai mesin. Asumsi: tanpa cedera, dumbbell naik 2 kg |
 | 5 | Hosting | Repo public + GitHub Pages |
 | 6 | Notifikasi | Cukup di dalam app |
 | 7 | Maskot | Mochi abu-abu berikat kepala disetujui |
@@ -883,8 +885,8 @@ Kebiasaan kerja:
 
 ### Masih terbuka
 
-1. **Alat di gym-mu:** latihan mana di bagian 7 yang alatnya tidak ada atau mau diganti? Ada cedera/keluhan yang perlu dihindari? Dumbbell di sana naiknya per berapa kg? (Kamu bilang akan cek dan kirim data lengkap.)
-2. **Resep Pull fokus upper back (v0.2):** setuju dengan versi baru, atau tetap versi lama? Mau tambah Face Pull 2 × 15 di akhir Push Day?
+1. **Resep Pull fokus upper back (v0.2):** setuju dengan versi baru, atau tetap versi lama? Kalau versi baru: ada alat untuk Chest-Supported Row dan mesin Reverse Pec Deck?
+2. **Face Pull 2 × 15 di akhir Push Day:** mau ditambah?
 3. **Nama maskot.**
 
 ---
@@ -895,7 +897,7 @@ Kebiasaan kerja:
 
 ```
 push:  barbell-bench-press, incline-dumbbell-press, seated-dumbbell-shoulder-press,
-       cable-lateral-raise, triceps-rope-pushdown, overhead-cable-triceps-extension
+       dumbbell-lateral-raise, triceps-rope-pushdown, overhead-cable-triceps-extension
 pull:  chest-supported-row, lat-pulldown, wide-grip-seated-cable-row, reverse-pec-deck,
        face-pull, ez-bar-curl
 legs:  barbell-back-squat, romanian-deadlift, leg-press, leg-curl, leg-extension,
