@@ -57,7 +57,7 @@ export function effectiveRepMax(repMax: number, weightKg: number | null, ex: Exe
 /** Signed step: for assisted machines "harder" means less help. */
 /**
  * Steps are counted from the weight the user actually used, not from a fixed
- * grid: 15 kg dumbbells + one 2 kg step = 17 kg, never 18.
+ * grid: 16 kg + one 2.5 kg step = 18.5 kg, not a jump to the next multiple.
  */
 function harder(weight: number, steps: number, ex: Exercise): number {
   const delta = steps * ex.weightIncrementKg;
