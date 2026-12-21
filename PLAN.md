@@ -1,6 +1,8 @@
-# Gym Buddy — Rencana Aplikasi (v0.2, draft)
+# Gym Buddy — Rencana Aplikasi (v0.3, siap disetujui)
 
-> Status: **DRAFT, belum final.** Belum ada kode yang ditulis. Development baru mulai setelah rencana ini disetujui.
+> Status: **Semua pertanyaan sudah terjawab, tinggal persetujuan akhirmu.** Belum ada kode yang ditulis. Development baru mulai setelah kamu bilang rencana ini final.
+>
+> **Perubahan v0.3 (21 Des 2026):** tujuan latihan = badan lebih besar (hipertrofi) dengan prioritas upper back; Pull versi fokus upper back dipakai, dengan pengganti otomatis untuk 2 latihan yang alatnya belum dicek; Face Pull 2 × 15 ditambahkan di akhir Push; nama maskot **Buddy**.
 >
 > **Perubahan v0.2 (21 Des 2026), dari jawabanmu:**
 > - Timer set: **stopwatch hitung naik + isi repetisi** (countdown 60 detik tetap ada sebagai opsi di Pengaturan).
@@ -13,7 +15,7 @@
 > - **Tanpa dark mode.**
 > - Alat di gym: semua latihan resep v0.1 tersedia (lateral raise pakai dumbbell).
 > Bagian yang ditandai **💡 Saran** adalah rekomendasi dari Claude yang beda atau menambah dari yang kamu jelaskan. Kamu yang putuskan.
-> Pertanyaan yang perlu kamu jawab ada di [bagian 15](#15-pertanyaan-terbuka).
+> Ringkasan semua keputusan ada di [bagian 15](#15-pertanyaan-terbuka).
 
 ---
 
@@ -276,6 +278,7 @@ interface RoutineItem {
   restSec: number;
   warmupSets?: number;        // set pemanasan otomatis (tidak dihitung progres)
   supersetGroup?: string;     // untuk superset (tidak dipakai di v1, tapi didukung)
+  alternativeExerciseIds?: string[]; // pengganti kalau alat tidak ada, lihat 7.5
 }
 
 interface Routine {
@@ -298,6 +301,7 @@ interface Routine {
 | `dayPriority` | DayType[] | default `["pull", "push", "legs"]` (upper back duluan), lihat bagian 8 |
 | `weekStartsOn` | `"monday"` | minggu dihitung Senin–Minggu |
 | `resetGapDays` | number | default 7: absen selama ini → rotasi mulai lagi dari awal |
+| `exerciseSwaps` | Record<string, string> | pengganti alat yang dijadikan default, lihat 7.5 |
 | `restMultiplier` | number | 1.0 = sesuai resep; bisa dibuat lebih pendek/panjang |
 | `soundOn` | boolean | |
 | `playThroughSilent` | boolean | |
@@ -369,7 +373,7 @@ interface Routine {
 
 **💡 Saran tambahan (opsional, fase nanti):**
 
-- **Tombol "Ganti alat"** per latihan kalau alatnya sedang dipakai orang (misalnya bench press penuh → Dumbbell Bench Press). Riwayat alternatif dicatat terpisah. Resep utama tetap sama.
+- **Tombol "Ganti alat"** untuk semua latihan kalau alatnya sedang dipakai orang (misalnya bench press penuh → Dumbbell Bench Press). Di versi 1 sudah ada untuk 2 latihan Pull (lihat 7.5); fase nanti diperluas ke semua latihan.
 - Evaluasi resep tiap 8–12 minggu. Kalau mau ganti, versinya naik (`routineVersion`) dan riwayat lama tetap aman.
 
 ### 7.2 Resep usulan
@@ -387,19 +391,20 @@ Ini resep PPL untuk tingkat pemula–menengah, dengan Pull difokuskan ke upper b
 | 4 | Dumbbell Lateral Raise | 3 × 12–15 | 60 dtk | |
 | 5 | Triceps Rope Pushdown | 3 × 10–15 | 60 dtk | |
 | 6 | Overhead Cable Triceps Extension | 2 × 10–15 | 60 dtk | |
+| 7 | Face Pull | 2 × 15 | 60 dtk | tambahan upper back + menyeimbangkan bahu setelah gerakan dorong |
 
 #### Pull Day (punggung, bahu belakang, bisep) — fokus upper back
 
-**💡 Saran v0.2:** karena targetmu membesarkan upper back, resep Pull aku ubah supaya latihan punggung atas (rhomboid, trapezius tengah, bahu belakang) dikerjakan **paling awal saat tenaga masih penuh**, dan volumenya ditambah. Resep lama ada di bawahnya sebagai pembanding. Yang **belum dicek alatnya** di gym-mu: alat untuk Chest-Supported Row (mesin row, T-bar, atau bangku miring + dumbbell) dan mesin Reverse Pec Deck. Kalau tidak ada mesin pec deck, penggantinya Bent-Over Dumbbell Rear Delt Fly.
+**Keputusan v0.3:** targetmu badan lebih besar dengan upper back sebagai prioritas, jadi Pull memakai versi fokus upper back. Latihan punggung atas (rhomboid, trapezius tengah, bahu belakang) dikerjakan **paling awal saat tenaga masih penuh**, dan volumenya ditambah. Dua latihan yang alatnya belum kamu cek punya **pengganti otomatis** (lihat 7.5).
 
-| # | Latihan | Set × Rep | Istirahat | Catatan |
-|---|---|---|---|---|
-| 1 | Chest-Supported Row (mesin, T-bar, atau dumbbell di bangku miring) | 3 × 8–12 | 120 dtk | + 1 set pemanasan. Dada ditopang, jadi punggung bawah tidak capek dan upper back yang kerja |
-| 2 | Lat Pulldown (atau Pull-up) | 3 × 8–12 | 90 dtk | lebar punggung (lats) |
-| 3 | Wide-Grip Seated Cable Row | 3 × 10–12 | 90 dtk | siku melebar ke samping, tarik ke dada atas |
-| 4 | Reverse Pec Deck (Rear Delt Fly) | 3 × 12–15 | 60 dtk | bahu belakang |
-| 5 | Face Pull | 3 × 12–15 | 60 dtk | bahu belakang + kesehatan bahu |
-| 6 | EZ-Bar Curl | 3 × 8–12 | 60 dtk | bisep |
+| # | Latihan | Set × Rep | Istirahat | Catatan | Pengganti kalau alat tidak ada |
+|---|---|---|---|---|---|
+| 1 | Chest-Supported Row (mesin, T-bar, atau dumbbell di bangku miring) | 3 × 8–12 | 120 dtk | + 1 set pemanasan. Dada ditopang, jadi punggung bawah tidak capek dan upper back yang kerja | One-Arm Dumbbell Row (3 × 8–12 per sisi) |
+| 2 | Lat Pulldown (mesin) | 3 × 8–12 | 90 dtk | lebar punggung (lats) | |
+| 3 | Wide-Grip Seated Cable Row | 3 × 10–12 | 90 dtk | siku melebar ke samping, tarik ke dada atas | |
+| 4 | Reverse Pec Deck (Rear Delt Fly) | 3 × 12–15 | 60 dtk | bahu belakang | Bent-Over Dumbbell Rear Delt Fly |
+| 5 | Face Pull | 3 × 12–15 | 60 dtk | bahu belakang + kesehatan bahu | |
+| 6 | EZ-Bar Curl | 3 × 8–12 | 60 dtk | bisep | |
 
 Hasilnya: **12 set langsung untuk upper back per sesi Pull** (sebelumnya 9), plus 3 set lats.
 
@@ -417,7 +422,7 @@ Hasilnya: **12 set langsung untuk upper back per sesi Pull** (sebelumnya 9), plu
 
 </details>
 
-**💡 Saran tambahan (opsional):** tambahkan **Face Pull 2 × 15** di akhir Push Day (sekitar 4 menit). Upper back dapat tambahan volume di hari lain, dan bagus untuk menyeimbangkan bahu setelah banyak gerakan dorong.
+**Keputusan v0.3:** **Face Pull 2 × 15** ditambahkan di akhir Push Day (sekitar 4 menit). Total upper back langsung per putaran Push–Pull–Legs jadi **14 set**, dan kalau Pull kebagian 2x seminggu bisa lebih dari 25 set.
 
 #### Leg Day (kaki, bokong, betis)
 
@@ -441,6 +446,17 @@ Untuk latihan pertama yang berat, app otomatis menambahkan set pemanasan, misaln
 - Pemanasan 2: 75% beban kerja × 4 rep
 
 Set pemanasan ditandai beda, tidak dihitung untuk progres, dan bisa di-skip. Kalau latihannya baru pertama kali (belum ada beban kerja), app tidak menghitung pemanasan; coach cuma mengingatkan "pemanasan ringan dulu ya".
+
+### 7.5 Pengganti alat (versi 1)
+
+- Latihan yang punya `alternativeExerciseIds` menampilkan tombol kecil **"Alat tidak ada / penuh? Ganti"** di layar Intro Latihan.
+- Kalau ditekan, latihan diganti dengan penggantinya **untuk sesi itu saja**. Coach bilang: "Oke, kita pakai One-Arm Dumbbell Row hari ini."
+- Kalau kamu pilih pengganti **2 sesi berturut-turut**, app bertanya sekali: "Mau pakai One-Arm Dumbbell Row terus?" Kalau ya, pengganti itu jadi default (disimpan di `settings.exerciseSwaps`), dan bisa dikembalikan di Pengaturan.
+- Beban dan progres pengganti dihitung **terpisah** (latihan beda, beban beda). Pertama kali dikerjakan, beban diminta diisi seperti latihan baru (bagian 9.5).
+
+### 7.6 Tujuan latihan: badan lebih besar
+
+Semua resep memakai rentang repetisi hipertrofi (6–15 rep), 2–3 set kerja per latihan, dan set dikerjakan sampai tersisa sekitar 1–2 repetisi lagi sebelum gagal. Double progression di bagian 9 memastikan beban terus naik pelan-pelan, yang jadi pendorong utama otot membesar.
 
 ---
 
@@ -673,7 +689,7 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 
 ### 11.1 Onboarding (hanya pertama kali)
 
-1. Maskot menyapa: "Halo! Aku {nama}, coach kamu." (kamu bisa ganti nama maskot)
+1. Maskot menyapa: "Halo! Aku Buddy, coach kamu."
 2. Kalau dibuka dari Safari (bukan Home Screen): panduan install bergambar, langkah 1–2–3.
 3. Minta izin storage persisten (otomatis, tanpa dialog di iOS).
 4. Selesai → Home. (Tidak ada pengisian beban di onboarding; beban diisi saat pertama kali mengerjakan tiap latihan, lihat 9.5.)
@@ -758,6 +774,7 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 - **Layar:** tetap menyala selama sesi.
 - **Coach:** nama maskot, urutan prioritas hari (default Pull → Push → Legs), batas absen untuk mulai ulang (default 7 hari).
 - **Beban:** edit beban kerja per latihan manual.
+- **Latihan:** daftar pengganti alat yang sedang dipakai, dengan tombol kembalikan ke latihan asli.
 - **Data:** Export, Import, "Backup terakhir: ...", Hapus semua data (dengan konfirmasi ketik "HAPUS").
 - **Tentang:** versi app, cara install ulang.
 
@@ -802,7 +819,7 @@ Karakter orisinal: **makhluk bulat seperti mochi abu-abu** dengan pipi lembut, m
 - gampang dianimasikan (memantul, gepeng, melar),
 - tetap terbaca di ukuran kecil (ikon).
 
-Konsep mochi abu-abu berikat kepala **sudah kamu setujui**. Nama belum ditentukan (usulan: **Mochi**, **Gembul**, atau **Bubu**); nama juga bisa diganti kapan saja di Pengaturan.
+Konsep mochi abu-abu berikat kepala **sudah kamu setujui**. Namanya **Buddy** (bisa diganti kapan saja di Pengaturan).
 
 ### 13.2 Ekspresi / state animasi
 
@@ -860,7 +877,7 @@ Setiap fase diakhiri dengan versi yang bisa kamu coba di iPhone.
 | **5. Riwayat** | Kalender, daftar, detail sesi, edit set, grafik progres | Lihat dan koreksi latihan lalu |
 | **6. Polish visual** | Maskot SVG + semua state, animasi, media latihan, bunyi, konfeti, onboarding | App terasa lucu dan hidup |
 | **7. Pengerasan iPhone** | Wake lock, audio silent mode, resume dari background, pengingat backup, update aman, uji 2–3 sesi nyata di gym | Siap dipakai harian (v1.0) |
-| **8. Opsional** | Tombol ganti alat, maskot Rive, ilustrasi latihan custom | Sesuai keinginan |
+| **8. Opsional** | Ganti alat untuk semua latihan, maskot Rive, ilustrasi latihan custom | Sesuai keinginan |
 
 Kebiasaan kerja:
 - Branch utama `main`. Tiap fase dikerjakan dan di-push ke `main` (sesuai permintaanmu), dengan tag versi (`v0.1`, `v0.2`, ...) supaya mudah kembali ke versi sebelumnya.
@@ -880,14 +897,14 @@ Kebiasaan kerja:
 | 4 | Alat di gym | Semua alat resep v0.1 ada; lateral raise pakai dumbbell, lat pulldown pakai mesin. Asumsi: tanpa cedera, dumbbell naik 2 kg |
 | 5 | Hosting | Repo public + GitHub Pages |
 | 6 | Notifikasi | Cukup di dalam app |
-| 7 | Maskot | Mochi abu-abu berikat kepala disetujui |
+| 7 | Maskot | Mochi abu-abu berikat kepala, namanya **Buddy** |
 | 8 | Dark mode | Tidak perlu |
+| — | Resep Pull | Versi fokus upper back, dengan pengganti untuk Chest-Supported Row dan Reverse Pec Deck |
+| — | Face Pull di Push | Ditambahkan, 2 × 15 |
 
 ### Masih terbuka
 
-1. **Resep Pull fokus upper back (v0.2):** setuju dengan versi baru, atau tetap versi lama? Kalau versi baru: ada alat untuk Chest-Supported Row dan mesin Reverse Pec Deck?
-2. **Face Pull 2 × 15 di akhir Push Day:** mau ditambah?
-3. **Nama maskot.**
+Tidak ada. **Tinggal persetujuan akhirmu** supaya development (fase 1) bisa dimulai.
 
 ---
 
@@ -900,6 +917,9 @@ push:  barbell-bench-press, incline-dumbbell-press, seated-dumbbell-shoulder-pre
        dumbbell-lateral-raise, triceps-rope-pushdown, overhead-cable-triceps-extension
 pull:  chest-supported-row, lat-pulldown, wide-grip-seated-cable-row, reverse-pec-deck,
        face-pull, ez-bar-curl
+       (push juga memakai face-pull)
+alt:   one-arm-dumbbell-row (ganti chest-supported-row),
+       bent-over-dumbbell-rear-delt-fly (ganti reverse-pec-deck)
 legs:  barbell-back-squat, romanian-deadlift, leg-press, leg-curl, leg-extension,
        standing-calf-raise
 ```
