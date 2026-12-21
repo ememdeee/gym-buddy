@@ -1,6 +1,6 @@
-# Gym Buddy — Rencana Aplikasi (v0.4, siap disetujui)
+# Gym Buddy — Rencana Aplikasi (v0.4, FINAL)
 
-> Status: **Semua pertanyaan sudah terjawab, tinggal persetujuan akhirmu.** Belum ada kode yang ditulis. Development baru mulai setelah kamu bilang rencana ini final.
+> Status: **FINAL, disetujui 21 Des 2026.** Langkah berikutnya: desain tampilan (mulai dari Home), lalu development fase 1.
 >
 > **Perubahan v0.4 (21 Des 2026, dari review):** volume resep dinaikkan + set bonus adaptif dari frekuensi asli; tanda "Berat" diganti sisa rep (RIR); isi rep dari sesi lalu dan wajib tap Simpan; tombol Sakit/nyeri + pengganti untuk semua latihan; tips aman bench/squat sendirian; profil opsional, deload, pemanasan umum, check-in di luar gym, review mingguan, mode waktu mepet, kesalahan umum per gerakan, rentang 20 rep untuk latihan kecil; uji 2 minggu di gym sebelum polish visual. Ringkasan lengkap di bagian 15.
 >
@@ -1052,7 +1052,7 @@ Kebiasaan kerja:
 
 ### Masih terbuka
 
-Tidak ada. **Tinggal persetujuan akhirmu** supaya development (fase 1) bisa dimulai.
+Tidak ada. Rencana disetujui 21 Des 2026.
 
 ---
 

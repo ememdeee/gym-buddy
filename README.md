@@ -2,4 +2,4 @@
 
 Coach latihan gym pribadi dalam bentuk PWA (bisa di-install ke iPhone, jalan offline).
 
-Status: **tahap perencanaan**. Lihat [PLAN.md](./PLAN.md). Development belum dimulai.
+Status: **rencana final** (lihat [PLAN.md](./PLAN.md)). Berikutnya: desain tampilan, lalu development.
