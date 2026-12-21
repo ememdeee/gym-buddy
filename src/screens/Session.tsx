@@ -118,7 +118,7 @@ export function SessionScreen({ id }: { id: string }) {
   const onAnyTap = () => {
     if (!unlocked.current) {
       unlocked.current = true;
-      unlockAudio(settings.playThroughSilent);
+      unlockAudio(settings.beepOverMusic);
     }
   };
 

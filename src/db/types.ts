@@ -11,7 +11,8 @@ export interface Settings {
   exerciseSwaps: Record<string, string>;
   restMultiplier: number;
   soundOn: boolean;
-  playThroughSilent: boolean;
+  /** Timer sounds take over the audio session (pauses music, plays in silent mode). */
+  beepOverMusic: boolean;
   keepScreenOn: boolean;
   mascotName: string;
   lastBackupAt: string | null;

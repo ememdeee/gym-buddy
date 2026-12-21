@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   exerciseSwaps: {},
   restMultiplier: 1,
   soundOn: true,
-  playThroughSilent: true,
+  beepOverMusic: false,
   keepScreenOn: true,
   mascotName: "Buddy",
   lastBackupAt: null,

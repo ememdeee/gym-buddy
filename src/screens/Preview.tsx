@@ -42,8 +42,8 @@ export function Preview({ day }: { day: DayType }) {
   const start = async () => {
     if (starting) return;
     setStarting(true);
-    unlockAudio(data.settings.playThroughSilent);
     setSoundEnabled(data.settings.soundOn);
+    unlockAudio(data.settings.beepOverMusic);
     if (data.settings.keepScreenOn) void keepScreenOn(true);
     const s = await createSession(day, rec.dayType, short ? "short" : "normal", plan);
     go(`session/${s.id}`, true);

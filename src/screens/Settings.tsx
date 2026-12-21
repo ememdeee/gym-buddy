@@ -116,12 +116,15 @@ export function SettingsScreen() {
       <section className="card">
         <div className="h2">Suara dan layar</div>
         <div className="setting">
-          <div><div className="bold strong">Bunyi timer</div><div className="small muted">Beep 3 detik terakhir, ding saat istirahat habis</div></div>
+          <div><div className="bold strong">Bunyi timer</div><div className="small muted">Beep 3 detik terakhir, ding saat istirahat habis. Bunyi di atas musik, tidak menghentikannya.</div></div>
           <Switch on={st.soundOn} onChange={(v) => set({ soundOn: v })} label="Bunyi timer" />
         </div>
         <div className="setting">
-          <div><div className="bold strong">Bunyi walau mode silent</div><div className="small muted">Kalau iPhone-mu mendukung</div></div>
-          <Switch on={st.playThroughSilent} onChange={(v) => set({ playThroughSilent: v })} label="Bunyi walau silent" />
+          <div>
+            <div className="bold strong">Bunyi walau mode silent</div>
+            <div className="small muted">Musik di HP akan berhenti tiap timer bunyi. Matikan supaya musik tetap jalan.</div>
+          </div>
+          <Switch on={st.beepOverMusic} onChange={(v) => set({ beepOverMusic: v })} label="Bunyi walau silent" />
         </div>
         <div className="setting">
           <div>
