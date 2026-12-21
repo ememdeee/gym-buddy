@@ -32,7 +32,10 @@ export function useAppUpdate() {
   useEffect(() => {
     try {
       const last = localStorage.getItem(LAST_VERSION_KEY);
-      if (last && last !== APP_VERSION) setJustUpdated(APP_VERSION);
+      if (last && last !== APP_VERSION) {
+        setJustUpdated(APP_VERSION);
+        setTimeout(() => setJustUpdated(null), 6000);
+      }
       localStorage.setItem(LAST_VERSION_KEY, APP_VERSION);
     } catch {
       /* private mode */
