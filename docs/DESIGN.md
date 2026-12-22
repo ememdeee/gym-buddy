@@ -24,13 +24,16 @@ Teks di atas kuning selalu #1E1E22. Font Nunito (500–900), angka timer `font-v
 ## Buddy
 SVG per ekspresi di `buddy/`: wave (Home, catat set), ready (pratinjau), cheer (set berjalan), rest (istirahat, minum botol), celebrate (ringkasan). viewBox 0 0 124 110. Badan gradasi radial #FAFAFB → #D6D6DC → #A4A4AE, garis #2B2B31, ikat kepala gradasi kuning dengan garis putus putih. Animasi CSS: breathe (badan), wave (lengan), pump (lengan cheer), twinkle (bintang); semua dimatikan saat prefers-reduced-motion.
 
+## Gerakan latihan
+Figur 3D abu-abu terang dengan garis tepi #2B2B31, celana dan alat abu-abu gelap, otot utama kuning, otot bantu kuning muda. Latar kartu `--bg`, bayangan tipis di lantai. Sudut kamera dipilih per latihan supaya otot utama dan alatnya kelihatan. Saat prefers-reduced-motion: posisi awal dan akhir berdampingan, tanpa animasi.
+
 ## Layar (screens/)
 - Home.dc.html — Buddy besar + balon chat, 3 tombol Push/Pull/Leg (rekomendasi gelap + badge kuning), tombol Mulai, strip Minggu ini, tab bar Home/Riwayat/Pengaturan.
 - S1Pratinjau — ketuk hari di Home langsung ke sini (tidak ada layar Pilih Hari terpisah). Ringkasan set/durasi, toggle Waktu mepet, daftar latihan dengan tanda naik/tetap, Mulai Latihan.
-- S2Intro — progress sesi, gambar posisi atas/bawah (sketsa, nanti diganti media latihan), Ganti, beban rekomendasi dengan stepper dan alasan, tips + kesalahan, kotak keamanan latihan sendiri.
-- S3SetBerjalan — cincin stopwatch, Buddy cheer, beban + target rep, Sakit/nyeri, Selesai.
+- S2Intro — progress sesi, kartu gerakan 3D yang berulang (`src/demos`), ketuk untuk tampilan besar, Ganti, beban rekomendasi dengan stepper dan alasan, tips + kesalahan, kotak keamanan latihan sendiri.
+- S3SetBerjalan — cincin stopwatch, Buddy cheer, beban + target rep, tombol Lihat gerakan, Sakit/nyeri, Selesai.
 - S4CatatSet — bottom sheet: stepper rep (terisi sesi lalu), sisa rep 0 / 1–2 / 3+, Simpan & Istirahat (wajib), Sakit/nyeri.
-- S5Istirahat — countdown, −15/+15/Lewati, set berikutnya, saran coach, Buddy minum.
+- S5Istirahat — countdown, −15/+15/Lewati, set berikutnya + tombol Lihat gerakan, saran coach, Buddy minum.
 - S6Ringkasan — konfeti, durasi/volume/set, rekor baru, beban naik untuk sesi depan, catatan opsional, Selesai.
 
 Belum didesain (ikuti gaya yang sama saat coding): transisi antar latihan, pemanasan, onboarding, riwayat, pengaturan, review mingguan.

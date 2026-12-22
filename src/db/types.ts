@@ -16,6 +16,10 @@ export interface Settings {
   keepScreenOn: boolean;
   mascotName: string;
   lastBackupAt: string | null;
+  /** Monday ("2026-12-14") of the last weekly review that was opened or dismissed. */
+  lastReviewWeek: string | null;
+  /** Monday of the review whose check-in was skipped. */
+  checkinSkippedWeek: string | null;
   schemaVersion: number;
 }
 
@@ -36,6 +40,10 @@ export interface PlanItem {
   currentKg: number | null;
   reason: string;
   trend: "up" | "same" | "down" | "new";
+  /** How many of `sets` are bonus sets from the coach (plan 8.5). */
+  bonusSets?: number;
+  /** Work sets done today, for the coach's advice between sets. */
+  doneSets?: { weightKg: number; reps: number; rir: Rir | null; restSec: number | null; endedAt: number }[];
   skipped?: boolean;
   painStopped?: boolean;
 }
@@ -43,6 +51,8 @@ export interface PlanItem {
 export interface Suggestion {
   weightKg: number;
   text: string;
+  /** Set = offer more rest instead of another weight. */
+  addRestSec?: number;
 }
 
 export interface Cursor {
@@ -107,4 +117,17 @@ export interface SetLog {
   workStartedAt: string;
   workEndedAt: string;
   restPlannedSec: number;
+}
+
+export type Sleep = "<6" | "6-7" | "7-8" | "8+";
+export type Protein = "most" | "some" | "rarely";
+
+/** Optional weekly check-in. Every answer may be missing. */
+export interface BodyCheckin {
+  /** "checkin-" + Monday of the reviewed week, so there is one per week. */
+  id: string;
+  date: string;
+  bodyweightKg?: number | null;
+  sleep?: Sleep | null;
+  protein?: Protein | null;
 }

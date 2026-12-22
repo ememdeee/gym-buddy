@@ -7,17 +7,18 @@ import { Icon } from "../components/Icon";
 import { DAY_SHORT, DAY_TITLE } from "../data/routines";
 import { fmtKg } from "../coach/progression";
 import { computeStates } from "../coach/history";
+import { progressByExercise } from "../coach/progress";
+import { Sparkline } from "../components/ProgressChart";
 import { getExercise } from "../data/exercises";
 
 const WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-export function History() {
+export function History({ tab = "sessions" }: { tab?: "sessions" | "exercises" }) {
   const data = useAppData();
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  const [tab, setTab] = useState<"sessions" | "exercises">("sessions");
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -31,7 +32,7 @@ export function History() {
     const exercises = Object.values(states)
       .filter((x): x is NonNullable<typeof x> => !!x)
       .sort((a, b) => b.lastPerformedAt.localeCompare(a.lastPerformedAt));
-    return { finished, byDay, exercises };
+    return { finished, byDay, exercises, progress: progressByExercise(data.sessions, data.logs) };
   }, [data]);
 
   if (!data || !view) return <div className="screen" />;
@@ -51,8 +52,8 @@ export function History() {
       <div className="title">Riwayat</div>
 
       <div className="chips">
-        <button className={`chip ${tab === "sessions" ? "on" : ""}`} onClick={() => setTab("sessions")}>Sesi</button>
-        <button className={`chip ${tab === "exercises" ? "on" : ""}`} onClick={() => setTab("exercises")}>Beban per latihan</button>
+        <button className={`chip ${tab === "sessions" ? "on" : ""}`} onClick={() => go("history", true)}>Sesi</button>
+        <button className={`chip ${tab === "exercises" ? "on" : ""}`} onClick={() => go("history/exercises", true)}>Beban per latihan</button>
       </div>
 
       {view.finished.length === 0 ? (
@@ -63,6 +64,14 @@ export function History() {
         </div>
       ) : tab === "sessions" ? (
         <>
+          <button className="card between" style={{ border: 0, textAlign: "left" }} onClick={() => go("history/week")}>
+            <div>
+              <div className="bold strong">Review mingguan</div>
+              <div className="small muted">Sesi, set per otot, rekor, dan satu saran.</div>
+            </div>
+            <Icon name="chev" size={20} stroke="#5E5E66" />
+          </button>
+
           <div className="card col">
             <div className="between">
               <button className="iconbtn" aria-label="Bulan sebelumnya" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
@@ -113,8 +122,9 @@ export function History() {
         <div className="card list">
           {view.exercises.map((st) => {
             const ex = getExercise(st.exerciseId);
+            const p = view.progress.get(st.exerciseId);
             return (
-              <div className="item" key={st.exerciseId}>
+              <button className="item plain" key={st.exerciseId} onClick={() => go(`history/exercise/${st.exerciseId}`)}>
                 <div className="grow">
                   <div className="bold strong">{ex.name}</div>
                   <div className="small muted">
@@ -122,7 +132,9 @@ export function History() {
                     {st.bestE1rmKg > 0 ? ` · perkiraan 1RM ${fmtKg(Math.round(st.bestE1rmKg * 2) / 2)} kg` : ""}
                   </div>
                 </div>
-              </div>
+                {p && <Sparkline values={p.points.filter((x) => x.score != null).slice(-12).map((x) => (p.metric === "reps" ? x.reps : x.e1rmKg ?? x.weightKg))} inverted={p.metric === "assisted"} />}
+                <Icon name="chev" size={18} stroke="#5E5E66" />
+              </button>
             );
           })}
         </div>

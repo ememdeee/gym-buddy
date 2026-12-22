@@ -4,9 +4,13 @@ import { go } from "../app/router";
 import { daysAgo, greeting, longDate, minutes, shortDate } from "../app/format";
 import { Buddy } from "../components/Buddy";
 import { Icon } from "../components/Icon";
+import { MuscleSheet } from "../components/MuscleSheet";
 import { Sheet } from "../components/ui";
-import { dayHistory } from "../coach/history";
+import { dayHistory, trainingHistory } from "../coach/history";
 import { recommendDay, weekStart, weekStreak } from "../coach/recommendDay";
+import { fullBodyFit, muscleStatus } from "../coach/volume";
+import { reviewDue } from "../coach/weekly";
+import { saveSettings } from "../db/db";
 import { DAY_LABEL, DAY_SHORT, DAY_TITLE } from "../data/routines";
 import type { DayType } from "../data/types";
 import { isIOS, isStandalone } from "../platform/install";
@@ -21,12 +25,14 @@ export function Home() {
   const [selected, setSelected] = useState<DayType | null>(null);
   const [installOpen, setInstallOpen] = useState(false);
   const [confirmAgain, setConfirmAgain] = useState(false);
+  const [musclesOpen, setMusclesOpen] = useState(false);
   const now = useMemo(() => new Date(), []);
 
   const view = useMemo(() => {
     if (!data) return null;
     const hist = dayHistory(data.sessions, data.logs);
-    const rec = recommendDay(hist, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
+    const training = trainingHistory(data.sessions, data.logs);
+    const rec = recommendDay(training, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
     const lastByDay: Record<DayType, string | null> = { push: null, pull: null, legs: null };
     for (const h of hist) lastByDay[h.dayType] = h.at.toISOString();
     const ws = weekStart(now).getTime();
@@ -43,13 +49,16 @@ export function Home() {
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     const doneToday = hist.filter((h) => h.at.getTime() >= today.getTime()).map((h) => h.dayType);
-    const tomorrow = new Date(today.getTime() + 32 * 3_600_000); // tomorrow 08:00
-    const recTomorrow = doneToday.length ? recommendDay(hist, tomorrow, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays }) : null;
-    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue };
+    const tomorrow = new Date(now); // same time tomorrow
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const recTomorrow = doneToday.length ? recommendDay(training, tomorrow, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays }) : null;
+    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue, muscles: muscleStatus(training, now), fullBody: fullBodyFit(training, now), review: reviewDue(data.sessions, data.logs, data.settings.lastReviewWeek, now) };
   }, [data, now]);
 
   if (!data || !view) return <div className="screen" />;
-  const resting = view.doneToday.length > 0;
+  const trainedToday = view.doneToday.length > 0;
+  // Rest is the advice: trained today already, or the coach says so. Picking a day overrides the second.
+  const resting = trainedToday || (view.rec.rest && !selected);
   const suggested = view.recTomorrow?.dayType ?? view.rec.dayType;
   const day = selected ?? suggested;
   const todayIdx = (now.getDay() + 6) % 7;
@@ -57,14 +66,16 @@ export function Home() {
   const doneNames = view.doneToday.map((d) => DAY_TITLE[d]).join(" dan ");
 
   let bubble: string;
-  if (resting) {
+  if (trainedToday) {
     bubble = selected
       ? `Hari ini kamu sudah ${doneNames}. Istirahat lebih bagus, ${DAY_TITLE[day]} besok ya?`
-      : `${doneNames} hari ini sudah beres! Sekarang istirahat, otot tumbuh waktu pemulihan. Besok ${DAY_TITLE[suggested]} ya.`;
+      : `${doneNames} hari ini sudah beres! Sekarang istirahat, otot tumbuh waktu pemulihan. ${view.recTomorrow?.rest ? `Besok boleh istirahat lagi, habis itu ${DAY_TITLE[suggested]}.` : `Besok ${DAY_TITLE[suggested]} ya.`}`;
+  } else if (resting) {
+    bubble = `${greeting(now)}! ${view.rec.reason}`;
   } else {
-    bubble = day === view.rec.dayType ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?` : `Oke, ${DAY_TITLE[day]}. Gas!`;
+    bubble = day === view.rec.dayType && !view.rec.rest ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?` : `Oke, ${DAY_TITLE[day]}. Gas!`;
   }
-  const startDay = () => (resting ? setConfirmAgain(true) : go(`preview/${day}`));
+  const startDay = () => (trainedToday ? setConfirmAgain(true) : go(`preview/${day}`));
 
   return (
     <main className="screen">
@@ -98,6 +109,21 @@ export function Home() {
         </div>
       )}
 
+      {view.review && !view.active && (
+        <div className="card row" style={{ padding: "12px 8px 12px 16px" }}>
+          <button className="row grow" style={{ border: 0, background: "none", padding: 0, textAlign: "left" }} onClick={() => go(`history/week/${view.review}`)}>
+            <Buddy mood="ready" size={48} />
+            <span className="grow">
+              <span className="bold strong" style={{ display: "block" }}>Review minggu lalu siap</span>
+              <span className="small muted">Lihat hasilmu dan satu saran dariku.</span>
+            </span>
+          </button>
+          <button className="iconbtn" aria-label="Tutup review" onClick={() => void saveSettings({ lastReviewWeek: view.review })}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+      )}
+
       {view.backupDue && !view.active && (
         <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => go("settings")}>
           <Icon name="shield" />
@@ -117,7 +143,7 @@ export function Home() {
       <div className="daygrid" style={{ marginTop: 6 }}>
         {ORDER_UI.map((d) => (
           <button key={d} className={`daybtn ${d === day ? "selected" : ""}`} onClick={() => setSelected(d)} aria-pressed={d === day}>
-            {d === suggested && <span className="badge">{resting ? "Besok" : "Saran Coach"}</span>}
+            {d === suggested && <span className="badge">{trainedToday ? (view.recTomorrow?.rest ? "Berikutnya" : "Besok") : view.rec.rest ? "Paling siap" : "Saran Coach"}</span>}
             <Icon name={d === "push" ? "up" : d === "pull" ? "pull" : "legs"} size={26} stroke={d === day ? "#fff" : "#33333A"} />
             <span className="name">{DAY_LABEL[d]}</span>
             <span className="sub">{daysAgo(view.lastByDay[d], now)}</span>
@@ -152,6 +178,7 @@ export function Home() {
             );
           })}
         </div>
+        <button className="btn sm white block" onClick={() => setMusclesOpen(true)}>Lihat kondisi otot</button>
       </div>
 
       {view.last && (
@@ -169,6 +196,8 @@ export function Home() {
         </button>
       )}
 
+      {musclesOpen && <MuscleSheet muscles={view.muscles} fullBodyPerWeek={view.fullBody} onClose={() => setMusclesOpen(false)} />}
+
       {confirmAgain && (
         <Sheet onClose={() => setConfirmAgain(false)}>
           <div className="row">
@@ -177,7 +206,7 @@ export function Home() {
               <div className="h2">Yakin mau latihan lagi hari ini?</div>
               <div className="small muted">
                 {view.doneToday.includes(day)
-                  ? `Kamu sudah ${DAY_TITLE[day]} hari ini. Otot yang sama butuh sekitar 48 jam untuk pulih, jadi latihan lagi sekarang malah bisa menghambat progres.`
+                  ? `Kamu sudah ${DAY_TITLE[day]} hari ini. Otot yang sama butuh waktu untuk pulih, jadi latihan lagi sekarang malah bisa menghambat progres.`
                   : `Kamu sudah ${doneNames} hari ini. Badan butuh istirahat juga supaya besok lebih kuat. Kalau memang masih segar, boleh kok.`}
               </div>
             </div>
