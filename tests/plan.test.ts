@@ -16,9 +16,15 @@ describe("buildPlan", () => {
 
   it("known bench weight gives warm-ups at 50% and 75% (min bar)", () => {
     const st = computeState([{ sessionId: "a", date: new Date(2026, 11, 14).toISOString(), sets: [1, 2, 3].map((i) => ({ setIndex: i, weightKg: 60, reps: 8, rir: "1-2" as const, pain: false, targetRepMin: 6, targetRepMax: 10 })) }], getExercise("barbell-bench-press"));
-    const plan = buildPlan("push", "normal", settings, { "barbell-bench-press": st }, now);
+    const plan = buildPlan("push", "normal", { ...settings, exerciseSwaps: { "dumbbell-bench-press": "barbell-bench-press" } }, { "barbell-bench-press": st }, now);
     expect(plan[0].recommendedKg).toBe(60);
     expect(plan[0].warmups).toEqual([{ weightKg: 30, reps: 8 }, { weightKg: 45, reps: 4 }]);
+  });
+
+  it("Push starts with Dumbbell Bench Press, Barbell Bench Press is its swap", () => {
+    const plan = buildPlan("push", "normal", settings, {}, now);
+    expect(plan[0].exerciseId).toBe("dumbbell-bench-press");
+    expect(plan[0].alternatives).toEqual(["barbell-bench-press"]);
   });
 
   it("short mode: 4 exercises, fewer sets, shorter rest", () => {
