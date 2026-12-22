@@ -14,6 +14,8 @@ export interface ExerciseSessionLog {
   sessionId: string;
   date: string;
   sets: WorkSet[];
+  /** From a deload week: light on purpose, so it says nothing about progress. */
+  deload?: boolean;
 }
 
 export type LastSet = Pick<WorkSet, "weightKg" | "reps" | "rir">;
@@ -81,7 +83,7 @@ function harder(weight: number, steps: number, ex: Exercise): number {
   return Math.max(0, roundTo(ex.assisted ? weight - delta : weight + delta, 0.25));
 }
 
-function easier(weight: number, steps: number, ex: Exercise): number {
+export function easier(weight: number, steps: number, ex: Exercise): number {
   const delta = steps * ex.weightIncrementKg;
   const next = Math.max(0, roundTo(ex.assisted ? weight + delta : weight - delta, 0.25));
   // Never cross from "with the bar" to less than an empty bar.
@@ -89,7 +91,7 @@ function easier(weight: number, steps: number, ex: Exercise): number {
 }
 
 /** Whole steps closest to a cut of pct. 0 when one step is much more than that. */
-function stepsFor(weight: number, pct: number, ex: Exercise): number {
+export function stepsFor(weight: number, pct: number, ex: Exercise): number {
   return Math.round((weight * pct) / ex.weightIncrementKg);
 }
 
@@ -140,6 +142,22 @@ function baseWeight(sets: WorkSet[], ex: Exercise): number {
   return ex.assisted ? Math.max(...all) : Math.min(...all);
 }
 
+/** The weight a session is judged by and the sets that count for it, without pain when possible. */
+function judge(sets: WorkSet[], ex: Exercise): { weight: number; judged: WorkSet[] } {
+  const weight = baseWeight(sets, ex);
+  const atWeight = sets.filter((s) => s.weightKg === weight);
+  const clean = atWeight.filter((s) => !s.pain);
+  return { weight, judged: clean.length ? clean : atWeight };
+}
+
+/** Even the first set missed the bottom of the range. Pain is another story, so that is not a miss. */
+export function missedRepMin(log: ExerciseSessionLog, ex: Exercise): boolean {
+  const sets = log.sets.filter((s) => s.reps > 0 || s.pain);
+  if (!sets.length || sets.some((s) => s.pain)) return false;
+  const [first] = judge(sets, ex).judged;
+  return first.reps < first.targetRepMin;
+}
+
 const DAY_MS = 86_400_000;
 const LAYOFF_DAYS = 14;
 
@@ -147,11 +165,9 @@ const LAYOFF_DAYS = 14;
 export function nextState(prev: ExerciseState | null, log: ExerciseSessionLog, ex: Exercise): ExerciseState | null {
   const sets = log.sets.filter((s) => s.reps > 0 || s.pain);
   if (sets.length === 0) return prev;
+  if (log.deload) return prev && afterDeload(prev, log, sets, ex);
 
-  const weight = baseWeight(sets, ex);
-  const atWeight = sets.filter((s) => s.weightKg === weight);
-  const clean = atWeight.filter((s) => !s.pain);
-  const judged = clean.length ? clean : atWeight;
+  const { weight, judged } = judge(sets, ex);
   const first = judged[0];
   const repMin = first.targetRepMin;
   const repMax = Math.max(...judged.map((s) => s.targetRepMax));
@@ -276,6 +292,22 @@ export function nextState(prev: ExerciseState | null, log: ExerciseSessionLog, e
   };
 }
 
+/**
+ * A deload session leaves the progression alone, but it is no break either. Only pain
+ * counts: then the weight does not go up afterwards.
+ */
+function afterDeload(prev: ExerciseState, log: ExerciseSessionLog, sets: WorkSet[], ex: Exercise): ExerciseState {
+  const state = { ...prev, lastPerformedAt: log.date };
+  if (!sets.some((s) => s.pain)) return state;
+  state.lastHadPain = true;
+  state.reason = "Di minggu ringan ada nyeri di sini, jadi beban tidak aku naikkan. Mulai pelan ya.";
+  if (trendOf(prev.nextWeightKg, prev.workingWeightKg, ex) === "up") {
+    state.nextWeightKg = prev.workingWeightKg;
+    state.easeMin = undefined;
+  }
+  return state;
+}
+
 /** Fold a whole history (oldest first) into the current state. */
 export function computeState(history: ExerciseSessionLog[], ex: Exercise): ExerciseState | null {
   let state: ExerciseState | null = null;
@@ -321,7 +353,7 @@ export interface MidAdvice {
 const LONG_REST_SEC = 180;
 
 /** Coach reaction after a set (plan 9.3). `sets` = today's sets of this exercise, the last one just finished. */
-export function midSessionAdvice(args: { sets: DoneSet[]; totalSets: number; repMin: number; repMax: number; ex: Exercise }): MidAdvice | null {
+export function midSessionAdvice(args: { sets: DoneSet[]; totalSets: number; repMin: number; repMax: number; ex: Exercise; deload?: boolean }): MidAdvice | null {
   const { sets, totalSets, repMin, repMax, ex } = args;
   const cur = sets[sets.length - 1];
   if (!cur || cur.reps <= 0 || sets.length >= totalSets) return null;
@@ -330,7 +362,8 @@ export function midSessionAdvice(args: { sets: DoneSet[]; totalSets: number; rep
   const kg = `${fmtKg(cur.weightKg)} kg`;
 
   if (cur.rir === "3+") {
-    if (cur.reps < repMin) return null;
+    // In a deload week easy is the goal.
+    if (args.deload || cur.reps < repMin) return null;
     // Offered once per weight: "Tetap" is respected.
     if (prev && prev.weightKg === cur.weightKg && prev.rir === "3+" && prev.reps >= repMin) return null;
     const w = harder(cur.weightKg, 1, ex);

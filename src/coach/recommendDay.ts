@@ -51,7 +51,7 @@ interface DayScore {
 export function recommendDay(
   history: DayHistoryItem[],
   now: Date,
-  opts: { order?: DayType[]; resetGapDays?: number } = {},
+  opts: { order?: DayType[]; resetGapDays?: number; deload?: boolean } = {},
 ): DayRecommendation {
   const order = opts.order ?? ["pull", "push", "legs"];
   const resetGapDays = opts.resetGapDays ?? 7;
@@ -137,7 +137,8 @@ export function recommendDay(
     if (!inWeek(day) && (day !== next || (day === order[0] && !trainedAt(day)))) {
       return { kind: "balance", reason: day === order[0] ? `${sentence(DAY_SPOKEN[day])} prioritasmu, dan belum dilatih minggu ini.` : `${CAP[day]} belum dilatih minggu ini.` };
     }
-    if (day === next || oldest) {
+    // Never chase missing sets in a deload week.
+    if (day === next || oldest || opts.deload) {
       return { kind: "rotation", reason: day === order[0] ? `Putaran baru, ${DAY_SPOKEN[day]} lagi.` : `Giliran ${DAY_SPOKEN[day]}.` };
     }
     const [muscle] = (Object.keys(DAY_VOLUME[day]) as Muscle[]).sort((a, b) => shortShare(b) - shortShare(a));

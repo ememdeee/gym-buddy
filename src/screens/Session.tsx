@@ -38,11 +38,12 @@ export function SessionScreen({ id }: { id: string }) {
   const [bump, setBump] = useState<{ n: number; at: number; react: BuddyReaction }>({ n: 0, at: 0, react: "nod" });
   const sayTimer = useRef(0);
   useEffect(() => () => clearTimeout(sayTimer.current), []);
+  const light = !!s?.deload; // no record cheers in a deload week, same as the summary
   const last = useMemo(() => {
     const work = mine.filter((l) => !l.isWarmup).sort((a, b) => a.workEndedAt.localeCompare(b.workEndedAt));
     const log = work.pop();
-    return log ? { log, result: judgeSet(log, work, states[log.exerciseId]?.bestE1rmKg) } : null;
-  }, [mine, states]);
+    return log ? { log, result: judgeSet(log, work, light ? 0 : states[log.exerciseId]?.bestE1rmKg) } : null;
+  }, [mine, states, light]);
 
   useEffect(() => {
     let alive = true;

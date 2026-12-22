@@ -132,11 +132,12 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
   const lastEnd = before[before.length - 1]?.endedAt;
   const doneSets = [...before, { weightKg: kg, reps, rir, restSec: lastEnd != null ? Math.max(0, (startedAt - lastEnd) / 1000) : null, endedAt: s.currentStep.workEndedAt ?? now }];
   // Position in the exercise is setNo, also when an earlier set was skipped.
-  const advice = setNo < it.sets ? midSessionAdvice({ sets: doneSets, totalSets: doneSets.length + it.sets - setNo, repMin: it.repMin, repMax: it.repMax, ex }) : null;
+  const advice = setNo < it.sets ? midSessionAdvice({ sets: doneSets, totalSets: doneSets.length + it.sets - setNo, repMin: it.repMin, repMax: it.repMax, ex, deload: it.deload }) : null;
   const suggestion = advice && (advice.weightKg != null || advice.addRestSec) ? { weightKg: advice.weightKg ?? kg, text: advice.text, addRestSec: advice.addRestSec } : undefined;
   let coachNote: string;
   if (ex.minRir && rir === "0") coachNote = `${ex.name} jangan sampai habis ya, sisakan 1–2 rep biar aman.`;
   else if (advice) coachNote = advice.text;
+  else if (it.deload) coachNote = rir === "3+" ? "Pas, masih sisa 3+ rep. Itu target minggu ringan." : "Ini minggu ringan. Set berikutnya stop lebih awal, sisakan 3+ rep.";
   else if (rir === "0" && setNo < it.sets) coachNote = `Set tadi sampai habis. Tetap ${fmtKg(kg)} kg, tapi sisakan 1–2 rep biar set berikutnya kuat.`;
   else coachNote = `Set tadi sisa ${rir === "1-2" ? "1–2" : rir} rep. Beban tetap ${fmtKg(kg)} kg.`;
 
@@ -205,7 +206,7 @@ export function swapExercise(s: Session, altId: string, states: StateMap, now: D
   const idx = s.currentStep.itemIdx;
   const it = s.plan[idx];
   const base = routineBase(s, it);
-  const item = makePlanItem(altId, { ...base, sets: sets ?? it.sets }, states, now);
+  const item = makePlanItem(altId, { ...base, sets: sets ?? it.sets }, states, now, s.deload);
   const plan = s.plan.map((p, i) => (i === idx ? item : p));
   return { ...s, plan, currentStep: { ...s.currentStep, setNo: 1, warmupIdx: 0, phase: "intro" } };
 }
@@ -256,7 +257,7 @@ export function reportPain(
   if (action.kind === "swap") {
     // Keep the stopped exercise as its own (finished) slot, add the alternative right after it.
     const base = routineBase(s, it);
-    const alt = makePlanItem(action.altId, { ...base, sets: remaining }, states, new Date(now));
+    const alt = makePlanItem(action.altId, { ...base, sets: remaining }, states, new Date(now), s.deload);
     alt.warmups = [];
     const plan = [...stopped.plan.slice(0, idx + 1), alt, ...stopped.plan.slice(idx + 1)];
     if (doneSets === 0 && !working) plan.splice(idx, 1);

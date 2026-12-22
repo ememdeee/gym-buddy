@@ -20,6 +20,8 @@ export interface TrainingItem {
   sets?: DoneSet[];
   /** False for a session that was stopped early (see isValidSession). Default true. */
   valid?: boolean;
+  /** Done in a deload week, so with about half the sets. */
+  deload?: boolean;
 }
 
 export type MuscleSets = Partial<Record<Muscle, number>>;
@@ -89,8 +91,9 @@ export function coverage(t: TrainingItem): number {
   let have = 0;
   let full = 0;
   for (const [m, n] of Object.entries(DAY_VOLUME[t.dayType]) as [Muscle, number][]) {
-    full += n;
-    have += Math.min(n, got[m] ?? 0);
+    const goal = t.deload ? n / 2 : n;
+    full += goal;
+    have += Math.min(goal, got[m] ?? 0);
   }
   return full ? have / full : 0;
 }
@@ -175,11 +178,13 @@ const MAX_BONUS = 4;
 
 /**
  * Bonus sets (plan 8.5): +1 on small exercises for muscles that stay under their weekly
- * target. Needs 2 weeks of data, and never right after a break of a week or more.
+ * target. Needs 2 weeks of data, and never right after a break of a week or more, or while
+ * a deload is the reason that the volume is low.
  */
 export function bonusSets(plan: PlanItem[], history: TrainingItem[], now: Date): Bonus[] {
   const freq = sessionsPerWeek(history, now);
   if (freq == null || freq >= 5) return [];
+  if (history.some((t) => t.deload && t.at <= now && now.getTime() - t.at.getTime() < 14 * DAY)) return [];
   const last = Math.max(...history.filter((t) => t.valid !== false && t.at <= now).map((t) => t.at.getTime()));
   if (now.getTime() - last >= 7 * DAY) return [];
 

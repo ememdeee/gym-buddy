@@ -20,6 +20,12 @@ export interface Settings {
   lastReviewWeek: string | null;
   /** Monday of the review whose check-in was skipped. */
   checkinSkippedWeek: string | null;
+  /** When the last deload was accepted (plan 9.6). */
+  lastDeloadAt?: string | null;
+  /** End of the running or last deload, exclusive. */
+  deloadUntil?: string | null;
+  /** "Nanti dulu": no deload offer before this moment. */
+  deloadSnoozedUntil?: string | null;
   schemaVersion: number;
 }
 
@@ -44,6 +50,8 @@ export interface PlanItem {
   bonusSets?: number;
   /** Work sets done today, for the coach's advice between sets. */
   doneSets?: { weightKg: number; reps: number; rir: Rir | null; restSec: number | null; endedAt: number }[];
+  /** Light week: fewer sets, lighter weight, stop with 3+ reps left. */
+  deload?: boolean;
   skipped?: boolean;
   painStopped?: boolean;
 }
@@ -93,6 +101,8 @@ export interface Session {
   routineVersion: number;
   status: "in_progress" | "completed" | "abandoned";
   mode: "normal" | "short";
+  /** Done in a deload week: does not count for progression. */
+  deload?: boolean;
   startedAt: string;
   endedAt?: string;
   plan: PlanItem[];

@@ -11,7 +11,7 @@ export async function loadAll() {
   return { sessions, logs };
 }
 
-export async function createSession(dayType: DayType, recommended: DayType, mode: "normal" | "short", plan?: Session["plan"]): Promise<Session> {
+export async function createSession(dayType: DayType, recommended: DayType, mode: "normal" | "short", plan?: Session["plan"], deload = false): Promise<Session> {
   const settings = await getSettings();
   const { sessions, logs } = await loadAll();
   // Close any older unfinished session first.
@@ -24,8 +24,9 @@ export async function createSession(dayType: DayType, recommended: DayType, mode
     routineVersion: ROUTINES[dayType].version,
     status: "in_progress",
     mode,
+    ...(deload ? { deload: true } : {}),
     startedAt: now.toISOString(),
-    plan: plan ?? buildPlan(dayType, mode, settings, computeStates(sessions, logs), now),
+    plan: plan ?? buildPlan(dayType, mode, settings, computeStates(sessions, logs), now, deload),
     currentStep: { itemIdx: 0, setNo: 1, warmupIdx: 0, phase: "warmup", workStartedAt: now.getTime() },
   };
   await db.sessions.put(session);

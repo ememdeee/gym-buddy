@@ -7,6 +7,7 @@ import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
 import { buildPlan, estimateMinutes, weightLabel } from "../coach/plan";
+import { isDeload } from "../coach/deload";
 import { computeStates, trainingHistory } from "../coach/history";
 import { recommendDay } from "../coach/recommendDay";
 import { applyBonus, bonusSets } from "../coach/volume";
@@ -29,11 +30,12 @@ export function Preview({ day }: { day: DayType }) {
     if (!data || !ROUTINES[day]) return null;
     const states = computeStates(data.sessions.filter((s) => s.status !== "in_progress"), data.logs);
     const history = trainingHistory(data.sessions, data.logs);
-    const base = buildPlan(day, short ? "short" : "normal", data.settings, states, now);
-    const bonus = short ? [] : bonusSets(base, history, now);
+    const deload = isDeload(data.settings, now);
+    const base = buildPlan(day, short ? "short" : "normal", data.settings, states, now, deload);
+    const bonus = short || deload ? [] : bonusSets(base, history, now);
     const plan = bonusOn ? applyBonus(base, bonus) : base;
     const rec = recommendDay(history, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
-    return { plan, rec, bonus };
+    return { plan, rec, bonus, deload };
   }, [data, day, short, bonusOn, now]);
 
   // Buddy comments on opening the screen and on each flip of "Waktu mepet".
@@ -41,7 +43,7 @@ export function Preview({ day }: { day: DayType }) {
   const { text: buddyText, play } = useChatter(lineFor(`preview-${now.getTime()}-${flips.current}`, flips.current === 0 ? "preview" : short ? "previewShort" : "previewFull"));
 
   if (!data || !view) return <div className="screen" />;
-  const { plan, rec, bonus } = view;
+  const { plan, rec, bonus, deload } = view;
   const bonusMuscles = [...new Set(bonus.map((b) => MUSCLE_LABEL[b.muscle]))].join(", ");
   const sets = plan.reduce((n, p) => n + p.sets, 0);
   const ups = plan.filter((p) => p.trend === "up");
@@ -58,7 +60,7 @@ export function Preview({ day }: { day: DayType }) {
     setSoundEnabled(data.settings.soundOn);
     unlockAudio(data.settings.beepOverMusic);
     if (data.settings.keepScreenOn) void keepScreenOn(true);
-    const s = await createSession(day, rec.dayType, short ? "short" : "normal", plan);
+    const s = await createSession(day, rec.dayType, short ? "short" : "normal", plan, deload);
     go(`session/${s.id}`, true);
   };
 
@@ -68,7 +70,10 @@ export function Preview({ day }: { day: DayType }) {
         <button className="iconbtn" aria-label="Kembali" onClick={() => go("")}>
           <Icon name="back" />
         </button>
-        {day === rec.dayType && !rec.rest && <span className="pill yellow">Saran Coach</span>}
+        <div className="row">
+          {deload && <span className="pill">Minggu ringan</span>}
+          {day === rec.dayType && !rec.rest && <span className="pill yellow">Saran Coach</span>}
+        </div>
       </div>
 
       <div className="row" style={{ alignItems: "flex-end" }}>
@@ -85,6 +90,8 @@ export function Preview({ day }: { day: DayType }) {
         <div className="card grow center"><div className="h2 tabnum">± {mins}</div><div className="tiny muted bold">menit</div></div>
         <div className="card grow center"><div className="h2 tabnum">{ups.length}</div><div className="tiny muted bold">beban naik</div></div>
       </div>
+
+      {deload && <div className="card tip small bold strong">Set setengahnya, beban sekitar 90%. Stop saat masih sisa 3+ rep. Progres bebanmu tetap aman.</div>}
 
       <div className="card between">
         <div>

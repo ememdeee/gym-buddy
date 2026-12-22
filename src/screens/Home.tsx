@@ -9,6 +9,7 @@ import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { MuscleSheet } from "../components/MuscleSheet";
 import { Sheet } from "../components/ui";
+import { deloadOffer, endDeload, isDeload, lastDeloadDay, snoozeDeload, startDeload } from "../coach/deload";
 import { dayHistory, trainingHistory } from "../coach/history";
 import { recommendDay, weekStart, weekStreak } from "../coach/recommendDay";
 import { fullBodyFit, muscleStatus } from "../coach/volume";
@@ -42,7 +43,10 @@ export function Home() {
     if (!data) return null;
     const hist = dayHistory(data.sessions, data.logs);
     const training = trainingHistory(data.sessions, data.logs);
-    const rec = recommendDay(training, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
+    const light = isDeload(data.settings, now) ? lastDeloadDay(data.settings) : null;
+    const offer = deloadOffer(data.sessions, data.logs, data.settings, now);
+    const opts = { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays, deload: light != null };
+    const rec = recommendDay(training, now, opts);
     const lastByDay: Record<DayType, string | null> = { push: null, pull: null, legs: null };
     for (const h of hist) lastByDay[h.dayType] = h.at.toISOString();
     const ws = weekStart(now).getTime();
@@ -61,8 +65,8 @@ export function Home() {
     const doneToday = hist.filter((h) => h.at.getTime() >= today.getTime()).map((h) => h.dayType);
     const tomorrow = new Date(now); // same time tomorrow
     tomorrow.setDate(tomorrow.getDate() + 1);
-    const recTomorrow = doneToday.length ? recommendDay(training, tomorrow, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays }) : null;
-    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue, muscles: muscleStatus(training, now), fullBody: fullBodyFit(training, now), review: reviewDue(data.sessions, data.logs, data.settings.lastReviewWeek, now) };
+    const recTomorrow = doneToday.length ? recommendDay(training, tomorrow, opts) : null;
+    return { light, offer, rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue, muscles: muscleStatus(training, now), fullBody: fullBodyFit(training, now), review: reviewDue(data.sessions, data.logs, data.settings.lastReviewWeek, now) };
   }, [data, now]);
 
   if (!data || !view) return <div className="screen" />;
@@ -119,6 +123,29 @@ export function Home() {
             <button className="btn yellow grow" style={{ marginBottom: 5 }} onClick={() => go(`session/${view.active!.id}`)}>Lanjutkan</button>
             <button className="btn sm" style={{ background: "#3a3a42", color: "#fff" }} onClick={() => void finishSession(view.active!, new Date())}>Akhiri</button>
           </div>
+        </div>
+      )}
+
+      {view.offer && !view.active && (
+        <div className="card tip col">
+          <div>
+            <div className="bold strong">{view.offer.text}</div>
+            <div className="small muted">7 hari: set setengahnya, beban sekitar 90%. Habis itu balik ke beban biasa.</div>
+          </div>
+          <div className="row">
+            <button className="btn sm primary grow" onClick={() => void saveSettings(startDeload(now))}>Oke, deload</button>
+            <button className="btn sm white grow" onClick={() => void saveSettings(snoozeDeload(now))}>Nanti dulu</button>
+          </div>
+        </div>
+      )}
+
+      {view.light && !view.active && (
+        <div className="card tip between">
+          <div>
+            <div className="bold strong">Minggu ringan</div>
+            <div className="small muted">Sampai {longDate(view.light)}. Set dan beban sudah aku kurangi.</div>
+          </div>
+          <button className="btn sm white" onClick={() => void saveSettings(endDeload(data.sessions, data.settings, now))}>Akhiri</button>
         </div>
       )}
 

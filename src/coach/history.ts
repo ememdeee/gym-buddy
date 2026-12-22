@@ -45,23 +45,24 @@ export function trainingHistory(sessions: Session[], logs: SetLog[]): DayHistory
       at: new Date(s.startedAt),
       valid: isValidSession(s, mine?.length ?? 0),
       sets: mine?.map((l) => ({ exerciseId: l.exerciseId, rir: l.rir, pain: l.pain })),
+      ...(s.deload ? { deload: true } : {}),
     });
   }
   return out;
 }
 
-/** Group work sets by exercise, one entry per session. */
+/** Group work sets by exercise, one entry per session. Deload sessions are marked: they do not count for progress. */
 export function exerciseLogs(sessions: Session[], logs: SetLog[], excludeSessionId?: string): Map<string, ExerciseSessionLog[]> {
-  const sessionDate = new Map(sessions.map((s) => [s.id, s.startedAt]));
+  const byId = new Map(sessions.map((s) => [s.id, s]));
   const byKey = new Map<string, ExerciseSessionLog>();
   for (const l of logs) {
     if (l.isWarmup || l.sessionId === excludeSessionId) continue;
-    const date = sessionDate.get(l.sessionId);
-    if (!date) continue;
+    const s = byId.get(l.sessionId);
+    if (!s) continue;
     const key = `${l.exerciseId}|${l.sessionId}`;
     let entry = byKey.get(key);
     if (!entry) {
-      entry = { sessionId: l.sessionId, date, sets: [] };
+      entry = { sessionId: l.sessionId, date: s.startedAt, sets: [], ...(s.deload ? { deload: true } : {}) };
       byKey.set(key, entry);
     }
     entry.sets.push({

@@ -310,7 +310,8 @@ interface Routine {
 | `exerciseSwaps` | Record<string, string> | pengganti alat yang dijadikan default, lihat 7.6 |
 | `profile` | object | profil awal opsional: pengalaman, berat badan, perkiraan hari latihan, waktu per sesi, riwayat cedera (bagian 11.1) |
 | `lastDeloadAt` | string \| null | bagian 9.6 |
-| `deloadUntil` | string \| null | minggu deload sedang berjalan |
+| `deloadUntil` | string \| null | akhir minggu deload yang berjalan atau terakhir |
+| `deloadSnoozedUntil` | string \| null | "Nanti dulu": jangan tawarkan deload sebelum ini |
 | `restMultiplier` | number | 1.0 = sesuai resep; bisa dibuat lebih pendek/panjang |
 | `soundOn` | boolean | |
 | `playThroughSilent` | boolean | |
@@ -329,7 +330,8 @@ interface Routine {
 | `recommendedDayType` | DayType | yang direkomendasikan coach saat itu |
 | `routineVersion` | number | versi resep saat sesi |
 | `status` | `"in_progress" \| "completed" \| "abandoned"` | |
-| `mode` | `"normal" \| "short" \| "deload"` | mode waktu mepet (7.8) atau deload (9.6) |
+| `mode` | `"normal" \| "short"` | mode waktu mepet (7.8) |
+| `deload` | boolean, opsional | sesi di minggu ringan (9.6) |
 | `startedAt` / `endedAt` | string | |
 | `currentStep` | object | posisi terakhir (latihan ke berapa, set ke berapa, fase) untuk lanjut sesi |
 | `notes` | string | catatan opsional di akhir |
@@ -680,20 +682,30 @@ Set sampai habis (RIR 0) yang masih di dalam rentang cuma mendapat pengingat unt
 
 ### 9.6 Deload (minggu ringan)
 
-> **Status: belum dibuat.** Paling cepat baru berguna setelah 6 minggu latihan, dan menyentuh aturan beban (9.2) serta saran di tengah sesi (9.3), jadi dikerjakan terpisah.
+> **Status: sudah dibuat** (`src/coach/deload.ts`).
 
 Otot dan sendi butuh minggu ringan sesekali supaya progres tidak mandek.
 
-**Kapan coach menyarankan deload:**
-- Sudah **6–8 minggu** latihan (minggu dengan minimal 2 sesi) sejak deload terakhir, **atau**
-- Performa turun: **3 latihan atau lebih** gagal capai repMin 2 sesi berturut-turut dalam 2 minggu terakhir.
+**Kapan coach menawarkan deload** (salah satu):
+- Sudah **6 minggu latihan** sejak deload terakhir atau sejak absen 7+ hari. Yang dihitung: minggu Senin–Minggu yang sudah lewat dengan minimal 2 sesi. Minggu dengan 1 sesi tidak dihitung, tapi juga tidak mengulang hitungan.
+- Performa turun: **3 latihan atau lebih** gagal capai repMin di 2 sesi berturut-turut, dua-duanya dalam 14 hari terakhir. "Gagal" sama dengan 9.2: set 1 di bawah repMin. Sesi dengan nyeri tidak dihitung.
 
-**Isi minggu deload** (7 hari sejak kamu menyetujui):
-- Set kerja dikurangi kira-kira setengah (3 → 2, 4 → 2, 2 → 1).
-- Beban 90% dari beban kerja, target sisa rep 3+.
-- Tidak ada set bonus. Progres beban tidak dihitung selama deload; setelahnya kembali ke beban sebelum deload.
+Tidak ditawarkan kalau kamu sedang absen 7+ hari: itu sudah istirahat.
 
-Coach menawarkan di Home: "Udah 7 minggu nonstop, minggu ini kita ringan dulu ya?" **[Oke, deload]** atau **[Nanti dulu]**. Sesi deload ditandai `mode = "deload"`.
+Di Home: "Udah 6 minggu latihan rutin. Minggu ini kita ringan dulu ya?" **[Oke, deload]** atau **[Nanti dulu]** (ditanya lagi setelah 7 hari). Selama deload ada kartu "Minggu ringan" dengan tanggal terakhir dan tombol **Akhiri**. Kalau diakhiri sebelum ada sesi ringan, deload itu dianggap tidak pernah terjadi.
+
+**Isi minggu deload** (7 hari, hari kamu menyetujui = hari 1):
+- Set kerja kira-kira setengah (4 → 2, 3 → 2, 2 → 1). Dengan "Waktu mepet" tidak dibagi dua lagi.
+- Beban 90% dari beban kerja, dibulatkan ke langkah alat, dan tidak pernah lebih berat dari saran biasa. Kalau satu langkah terlalu besar (dumbbell ringan), beban tetap dan hanya set yang berkurang.
+- Target sisa rep 3+. Jadi tidak ada saran "kurang berat" di tengah sesi (9.3); saran turun beban tetap ada.
+- Tidak ada set bonus, juga tidak dalam 14 hari setelah sesi ringan terakhir, karena volume yang rendah itu disengaja.
+- Label "Minggu ringan" di Pratinjau Sesi.
+
+**Progres tidak berubah:** sesi deload dilewati di hitungan beban, rekor, grafik, dan "mentok". Yang maju hanya tanggal terakhir latihan, supaya tidak dikira absen lama (9.2). Setelahnya kembali ke saran sebelum deload. Satu pengecualian demi aman: kalau ada **nyeri** di sesi deload, beban sesudahnya tidak naik.
+
+**Review mingguan** ikut tahu: selama deload ditawarkan, berjalan, atau baru selesai, sarannya tidak menyuruh tambah sesi. Nyeri tetap didahulukan.
+
+**Penyimpanan:** `lastDeloadAt`, `deloadUntil`, `deloadSnoozedUntil` di settings dan tanda `deload` di sesi. Semuanya opsional, jadi backup lama tetap bisa di-import.
 
 ### 9.7 Contoh
 
@@ -1040,7 +1052,7 @@ Kebiasaan kerja:
 | Data rep bisa palsu | Rep terisi dari sesi lalu, **wajib tap Simpan**, tidak ada simpan otomatis (11.7) |
 | Penanganan nyeri | Tombol **Sakit / nyeri** yang menghentikan gerakan, menawarkan pengganti, dan tidak menaikkan beban (10.4); tips aman bench & squat sendirian (7.7) |
 | Profil awal | Opsional, bisa dilewati (11.1) |
-| Deload | Disarankan tiap 6–8 minggu atau saat performa turun (9.6) |
+| Deload | Disarankan setelah 6 minggu latihan atau saat performa turun (9.6) |
 | Pemanasan | Pemanasan umum 5 menit + set pemanasan RDL (7.5) |
 | Di luar gym | Check-in mingguan: berat badan, tidur, protein ±1,6 g/kg, lingkar tubuh bulanan (11.13) |
 | Review mingguan | Ada (11.13) |

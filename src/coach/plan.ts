@@ -2,7 +2,7 @@ import { getExercise } from "../data/exercises";
 import { ROUTINES } from "../data/routines";
 import type { DayType, Exercise } from "../data/types";
 import type { PlanItem, Settings } from "../db/types";
-import { applyLayoff, belowBar, effectiveRepMax, fmtKg, predictReps, roundTo, trendOf, type ExerciseState } from "./progression";
+import { applyLayoff, belowBar, easier, effectiveRepMax, fmtKg, predictReps, roundTo, stepsFor, trendOf, type ExerciseState } from "./progression";
 
 export type StateMap = Record<string, ExerciseState | null | undefined>;
 
@@ -20,14 +20,26 @@ export function warmupsFor(pairs: [number, number][] | undefined, workKg: number
   return out;
 }
 
+/** Deload week (plan 9.6): 90% of the working weight in whole steps, and never harder than the normal advice. */
+function deloadWeight(st: ExerciseState, normalKg: number, ex: Exercise) {
+  const work = st.workingWeightKg;
+  const light = easier(work, stepsFor(work, 0.1, ex), ex);
+  const kg = ex.assisted ? Math.max(light, normalKg) : Math.min(light, normalKg);
+  const help = ex.assisted ? "bantuan " : "";
+  const what = kg === work ? "beban tetap, set-nya yang dikurangi" : `cukup ${help}${fmtKg(kg)} kg, biasanya ${fmtKg(work)} kg`;
+  const pain = st.lastHadPain ? " Terakhir ada nyeri di sini, jadi mulai pelan ya." : "";
+  return { recommendedKg: kg as number | null, reason: `Minggu ringan: ${what}. Sisakan 3+ rep.${pain}`, trend: trendOf(kg, work, ex) };
+}
+
 /** Recommendation for one exercise slot. */
-export function recommendationFor(exerciseId: string, states: StateMap, now: Date) {
+export function recommendationFor(exerciseId: string, states: StateMap, now: Date, deload = false) {
   const ex = getExercise(exerciseId);
   const st = states[exerciseId];
   if (!st) {
     return { ex, recommendedKg: null as number | null, easeMin: undefined as number | undefined, reason: "Latihan baru! Pakai beban yang terasa pas, nanti aku yang hitung selanjutnya.", trend: "new" as const };
   }
   const lay = applyLayoff(st, now, ex);
+  if (deload) return { ex, easeMin: undefined, ...deloadWeight(st, lay.weightKg, ex) };
   return {
     ex,
     recommendedKg: lay.weightKg as number | null,
@@ -42,8 +54,9 @@ export function makePlanItem(
   base: { routineExerciseId: string; alternatives: string[]; sets: number; repMin: number; repMax: number; restSec: number; warmups?: [number, number][] },
   states: StateMap,
   now: Date,
+  deload = false,
 ): PlanItem {
-  const r = recommendationFor(exerciseId, states, now);
+  const r = recommendationFor(exerciseId, states, now, deload);
   const alternatives = [base.routineExerciseId, ...base.alternatives].filter((id, i, a) => id !== exerciseId && a.indexOf(id) === i);
   return {
     exerciseId,
@@ -52,13 +65,14 @@ export function makePlanItem(
     sets: base.sets,
     repMin: Math.min(base.repMin, r.easeMin ?? base.repMin),
     // Fixed for the whole session, so the target does not move while typing a weight.
-    repMax: effectiveRepMax(base.repMin, base.repMax, r.recommendedKg, r.ex),
+    repMax: deload ? base.repMax : effectiveRepMax(base.repMin, base.repMax, r.recommendedKg, r.ex),
     restSec: base.restSec,
     warmups: warmupsFor(base.warmups, r.recommendedKg, r.ex),
     recommendedKg: r.recommendedKg,
     currentKg: r.recommendedKg,
     reason: r.reason,
     trend: r.trend,
+    ...(deload ? { deload: true } : {}),
   };
 }
 
@@ -68,12 +82,15 @@ export function buildPlan(
   settings: Pick<Settings, "exerciseSwaps" | "restMultiplier">,
   states: StateMap,
   now: Date,
+  deload = false,
 ): PlanItem[] {
   const routine = ROUTINES[dayType];
   const items = mode === "short" ? routine.items.slice(0, 4) : routine.items;
   return items.map((item) => {
     const exerciseId = settings.exerciseSwaps[item.exerciseId] ?? item.exerciseId;
-    const sets = mode === "short" ? Math.min(3, item.sets >= 3 ? item.sets - 1 : item.sets) : item.sets;
+    const normal = mode === "short" ? Math.min(3, item.sets >= 3 ? item.sets - 1 : item.sets) : item.sets;
+    // About half: 3 and 4 become 2, 2 becomes 1. Not halved twice in short mode.
+    const sets = deload ? Math.min(normal, Math.ceil(item.sets / 2)) : normal;
     const rest = Math.round((item.restSec * settings.restMultiplier * (mode === "short" ? 0.75 : 1)) / 5) * 5;
     return makePlanItem(
       exerciseId,
@@ -88,6 +105,7 @@ export function buildPlan(
       },
       states,
       now,
+      deload,
     );
   });
 }
@@ -127,6 +145,7 @@ export function repHint(state: ExerciseState | null | undefined, it: PlanItem, s
   const last = idx != null ? state!.lastSets[idx] : undefined;
   const from = last ?? today[today.length - 1];
   const fallback = { reps: it.repMin, source: "Ubah sesuai rep yang berhasil" };
+  if (it.deload) return { reps: from ? Math.min(it.repMax, Math.max(it.repMin, from.reps)) : it.repMin, source: fallback.source, goal: "Minggu ringan: stop saat masih sisa 3+ rep." };
   if (!from) return fallback;
   if (it.currentKg == null || from.weightKg === it.currentKg) {
     if (!last) return { reps: from.reps, source: "Terisi dari set sebelumnya" };
