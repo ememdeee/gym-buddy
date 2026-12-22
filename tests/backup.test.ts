@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db/db";
+import { computeStates } from "../src/coach/history";
 import { applyBackup, buildBackup, parseBackup } from "../src/db/backup";
 import type { Session, SetLog } from "../src/db/types";
 
@@ -38,6 +39,17 @@ describe("export / import", () => {
     await applyBackup(parsed.backup, "replace");
     expect(await db.sessions.count()).toBe(1);
     expect((await db.setLogs.get("l1"))?.weightKg).toBe(50);
+  });
+
+  it("an old backup (0-rep set, below-bar weight, no doneSets) still computes", async () => {
+    const old = {
+      app: "gym-buddy", schemaVersion: 1, exportedAt: "2026-12-14T12:00:00.000Z",
+      data: { sessions: [session], setLogs: [{ ...log, weightKg: 10 }, { ...log, id: "l2", setIndex: 2, weightKg: 10, reps: 0, rir: "0" }] },
+    };
+    await applyBackup(parseBackup(JSON.stringify(old)).backup, "replace");
+    const logs = await db.setLogs.toArray();
+    expect(logs.map((l) => [l.weightKg, l.reps])).toEqual([[10, 8], [10, 0]]); // stored data untouched
+    expect(computeStates(await db.sessions.toArray(), logs)["barbell-bench-press"]?.nextWeightKg).toBe(10);
   });
 
   it("merge does not duplicate the same ids", async () => {

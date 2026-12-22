@@ -603,39 +603,38 @@ Metode paling umum dan aman untuk latihan beban rentang repetisi:
 
 ### 9.2 Aturan lengkap (setelah setiap sesi, per latihan)
 
-Ambil semua set kerja (bukan pemanasan) latihan itu di sesi terakhir. Setiap set punya **reps** dan **sisa rep (RIR)**: jawaban untuk "Masih kuat berapa rep lagi?" → `0`, `1–2`, atau `3+`.
+Ambil semua set kerja (bukan pemanasan, bukan 0 rep) latihan itu di sesi terakhir. Setiap set punya **reps** dan **sisa rep (RIR)**: `0`, `1–2`, atau `3+`. Rasa "berat" bukan alasan menahan beban; yang dipakai RIR.
 
-**Perubahan v0.4:** tanda "Berat" yang menahan beban **dihapus**. Latihan hipertrofi memang harus terasa berat, jadi rasa berat bukan alasan untuk menahan beban. Yang dipakai sekarang RIR.
+Dua angka bantu:
 
-```
-semuaMaks   = setiap set reps >= repMax
-adaGagal    = ada set reps < repMin
-semuaMudah  = setiap set RIR "3+"
-adaNyeri    = ada set ditandai nyeri (bagian 10.4)
+- **Kapasitas set** = reps + sisa rep (`0` → 0, `1–2` → 1,5, `3+` → 3).
+- **Perkiraan rep di beban lain** (Epley dibalik) = `30 × (e1RM / bebanBaru − 1)`, memakai set terlemah. Untuk mesin bantu dan band tidak bisa dihitung, jadi memakai aturan rep biasa.
 
-kalau adaNyeri:
-    next = beban (tidak pernah naik)       → "Tadi ada nyeri, beban tidak aku naikkan"
-kalau semuaMaks dan semuaMudah:
-    next = beban + 2 × increment            → "Kebanyakan sisa tenaga, naik 2 langkah"
-    (dibatasi maksimal +10% dari beban)
-kalau semuaMaks:
-    next = beban + increment                → "Naik! Semua set capai {repMax} rep"
-kalau adaGagal:
-    failStreak += 1
-    kalau failStreak >= 2:
-        next = bulatkan(beban × 0.9)        → "Turun 10% dulu biar teknik mantap"
-        failStreak = 0
-    selain itu:
-        next = beban                        → "Coba lagi beban yang sama"
-selain itu (di tengah rentang):
-    next = beban, failStreak = 0            → "Tambah repetisi dulu"
-```
+**Beban kerja sesi itu** = beban terberat yang mencapai repMin. Kalau tidak ada, beban paling ringan yang dipakai. Jadi kalau beban diturunkan di tengah sesi, set yang lebih ringan ikut dihitung.
 
-**Latihan kecil dengan lompatan beban besar** (lateral raise, rear delt fly, face pull): naik 2 kg di dumbbell 6 kg itu +33%. Karena itu latihan ini memakai rentang **12–20 rep**, dan beban baru naik setelah semua set mencapai 20. Aturan umumnya: kalau satu langkah kenaikan lebih dari 10% beban saat ini, rentang rep atas otomatis dinaikkan sampai 20.
+Dicek dari atas, yang pertama cocok dipakai:
+
+| Keadaan | Keputusan |
+|---|---|
+| Ada nyeri | Tahan. Nyeri 2 sesi berturut-turut → turun ±10% |
+| Semua set repMax, semua RIR 3+ | Naik 2 langkah, kalau masih ≤ +10% dan perkiraan rep ≥ repMin. Kalau tidak, 1 langkah |
+| Semua set ≥ repMin, semua RIR 3+ | Naik 1 langkah kalau perkiraan rep ≥ repMin |
+| Semua set repMax | Naik 1 langkah kalau perkiraan rep ≥ repMin. Kalau belum, tahan dan kejar rep lebih tinggi dulu |
+| **Set 1** di bawah repMin | Gagal ke-1: coba lagi. Gagal ke-2 berturut-turut: turun |
+| 3 sesi di beban sama tanpa tambahan rep | Kalau langkahnya > 10% dan perkiraan rep ≥ repMin − 2: coba naik. Selain itu turun ±10%, lalu bangun lagi |
+| Set 1 cukup, set akhir jatuh | Tahan. Itu capek, bukan gagal → istirahat lebih lama, sisakan 1–2 rep |
+| Lainnya | Tahan, tambah rep |
+
+**Lompatan besar:** batas atas rep dinaikkan **secukupnya** supaya setelah naik satu langkah perkiraannya masih ≥ repMin (maksimal 20 untuk isolasi, 15 untuk compound). Contoh: dumbbell 14 kg target 8–12 menjadi 8–15. Kalau batas maksimal itu sudah tercapai tapi lompatannya masih kejauhan, beban tetap naik dengan **target bawah yang realistis** (misal 9–20), dan itu tidak dihitung gagal. Rentang ini tetap selama satu sesi; mengetik beban tidak mengubahnya.
+
+**Turun hanya kalau membantu:** dipilih langkah terkecil yang perkiraannya ≥ repMin + 1. Kalau satu langkah malah membuat beban terlalu ringan (misal dumbbell 9 → 6,5 kg), beban tetap. Beban barbell tidak pernah diturunkan di bawah bar kosong.
+
+**Sesi pertama** dipercaya apa adanya: aturannya sama, karena perkiraan rep sudah menahan lompatan yang berlebihan.
 
 **Kalau lama tidak latihan** (dihitung saat sesi dimulai):
-- Lebih dari 14 hari sejak latihan itu terakhir dikerjakan → rekomendasi × 0.9
-- Lebih dari 30 hari → × 0.8
+- Lebih dari 14 hari → turun ±10%. Lebih dari 30 hari → ±20%.
+- Dibulatkan ke langkah terdekat. Kalau 10% kurang dari setengah langkah, beban tidak diturunkan, tapi juga tidak naik.
+- Hitungan gagal dan mentok mulai dari nol lagi.
 
 **Pembulatan:** selalu dibulatkan ke kelipatan `weightIncrementKg` yang ada di alat:
 
@@ -648,11 +647,16 @@ selain itu (di tengah rentang):
 
 ### 9.3 Penyesuaian di tengah sesi
 
-Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
+Coach melihat **semua set hari ini** untuk latihan itu dan istirahat yang sebenarnya, bukan cuma set terakhir:
 
-- Set pertama reps **≥ repMax** dan RIR **3+** → saran "Kayaknya kurang berat, naik {increment} kg untuk set berikutnya?"
-- Set mana pun reps **kurang dari repMin** dengan RIR **0** → saran "Turunkan 5–10% untuk set berikutnya?"
-- Saran ini muncul sebagai tombol di layar istirahat: **[Pakai saran]** atau **[Tetap]**.
+| Keadaan | Saran di layar istirahat |
+|---|---|
+| RIR 3+ dan perkiraan rep di beban berikutnya ≥ repMin | **[Pakai X kg]** / **[Tetap]**, ditawarkan sekali per beban |
+| Kapasitas < repMin, belum ada set kuat di beban ini | Kelebihan berat → **[Pakai X kg]** yang lebih ringan |
+| Tadi ada set kuat, sekarang jatuh, istirahat < 3 menit | Capek → **[Tambah 1 menit]**, beban tetap, sisakan 1–2 rep |
+| Jatuh dua set berturut-turut, atau istirahat sudah ≥ 3 menit | Turun kalau membantu; kalau tidak, tetap dan rep kurang tidak apa-apa |
+
+Set sampai habis (RIR 0) yang masih di dalam rentang cuma mendapat pengingat untuk menyisakan 1–2 rep. Set 0 rep tidak dicatat: tombolnya menjadi "lewati set ini".
 
 ### 9.4 Kalau kamu ubah beban sendiri
 
@@ -660,6 +664,8 @@ Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
 - Beban berbeda dibandingkan pakai **perkiraan 1RM (rumus Epley)**:
   `e1RM = beban × (1 + reps / 30)`
   Dipakai untuk deteksi **rekor pribadi (PR)** dan grafik progres yang adil walau beban/reps berubah-ubah.
+- **Isian rep otomatis** memakai set yang sama di sesi lalu. Kalau bebannya beda, repnya dikonversi. Layar Siap juga memberi target kecil: "Sesi lalu set ini 9 rep. Coba 10 ya."
+- **Barbell diisi beban total** (bar + semua pelat), dan label menunjukkan hitungannya. Angka di bawah berat bar tidak pernah diubah atau ditebak: ada penjelasan di layar, tidak ada set pemanasan otomatis, dan tidak dihitung sebagai rekor.
 
 ### 9.5 Beban awal (latihan pertama kali) — keputusan v0.2
 
@@ -669,7 +675,7 @@ Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
 - Coach bilang: "Latihan baru! Pakai beban yang terasa pas buat 8–12 rep, nanti aku yang hitung selanjutnya."
 - Di set ke-2 dan ke-3, beban terisi otomatis dengan beban set sebelumnya (bisa diubah).
 - Semua set pertama ini disimpan dengan `recommendedWeightKg = null`, jadi **tidak ikut dihitung sebagai "saran yang gagal/berhasil"**. Yang dipakai hanya data asli: beban dan repetisi yang benar-benar kamu kerjakan.
-- **Mulai sesi berikutnya**, rekomendasi dihitung dengan aturan di 9.2 dari data asli itu. Kalau di sesi pertama bebanmu berbeda-beda antar set, yang jadi dasar adalah beban set **terberat yang mencapai minimal batas bawah repetisi**.
+- **Mulai sesi berikutnya**, rekomendasi dihitung dengan aturan di 9.2 dari data asli itu. Kalau di sesi pertama bebanmu berbeda-beda antar set, yang jadi dasar adalah beban set **terberat yang mencapai minimal batas bawah repetisi** (berlaku juga untuk sesi berikutnya).
 - Langkah onboarding "isi beban awal" **dihapus**.
 
 ### 9.6 Deload (minggu ringan)
@@ -697,9 +703,9 @@ Bench Press 3 × 6–10, increment 2,5 kg.
 |---|---|---|---|
 | 1 | 50 kg | 10 / 9 / 8 | Tahan 50 kg (belum semua 10) |
 | 2 | 50 kg | 10 / 10 / 10 | **Naik ke 52,5 kg** |
-| 3 | 52,5 kg | 8 / 7 / 5 | Set 3 di bawah 6 → gagal ke-1, tahan |
-| 4 | 52,5 kg | 8 / 6 / 5 | Gagal ke-2 → **turun ke 47,5 kg** |
-| 5 | 47,5 kg | 10 / 10 / 9 | Tahan |
+| 3 | 52,5 kg | 8 / 7 / 5 | Set 1 kuat, set 3 capek → tahan, istirahat lebih lama |
+| 4 | 52,5 kg | 5 / 5 / 4 (habis) | Set 1 di bawah 6 → gagal ke-1, tahan |
+| 5 | 52,5 kg | 5 / 4 / 4 (habis) | Gagal ke-2 → **turun ke 47,5 kg** |
 
 Semua rumus ini akan punya unit test.
 
