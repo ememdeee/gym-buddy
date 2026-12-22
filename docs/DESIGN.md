@@ -22,7 +22,7 @@
 Teks di atas kuning selalu #1E1E22. Font Nunito (500–900), angka timer `font-variant-numeric: tabular-nums`. Radius 16–30px. Tombol utama tinggi 60–68px.
 
 ## Buddy
-"Mochi Kenyal": mochi abu-abu 3D yang licin dan sedikit mengilap, ikat kepala kain kuning berjahit, tangan dan kaki pendek bulat, mata manik hitam kecil. Tetap natural: tanpa bulu, tanpa pipi merah, tanpa mata berkilau berlebihan.
+"Mochi Kenyal": mochi abu-abu muda netral, 3D, cahaya lembut dari depan dengan bayangan tipis supaya menyatu dengan kartu app, ikat kepala kain kuning berjahit, tangan dan kaki pendek bulat, mata manik hitam kecil. Tetap natural: tanpa bulu, tanpa pipi merah, tanpa mata berkilau berlebihan.
 
 Badan, tangan, ekor ikat kepala, barbel, dan botol adalah gambar WebP di `src/mascot/art/` (satu kanvas 700x640, jadi selalu pas saat ditumpuk). Muka digambar dengan SVG (viewBox 0 0 124 110) supaya bisa berkedip, melirik, dan berganti ekspresi. Untuk mengubah gambar, ubah `scripts/buddy-art/render.html`, buka di Chrome, lalu tekan "Simpan WebP". Ikon app dibuat dari `scripts/buddy-art/icon.png` dan `scripts/icon.svg` dengan `npm run icons`. Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
 
