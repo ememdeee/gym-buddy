@@ -18,7 +18,7 @@ const recipe = (day: DayType, o: { skip?: string[]; rir?: Rir; max?: number } = 
     .slice(0, o.max);
 const s = (dayType: DayType, date: Date, sets = recipe(dayType), valid = true): DayHistoryItem => ({ dayType, at: date, sets, valid });
 
-const CHEST = ["barbell-bench-press", "incline-dumbbell-press", "pec-deck"];
+const CHEST = ["dumbbell-bench-press", "incline-dumbbell-press", "pec-deck"];
 
 /** Train every `gapDays` (repeating list) and always follow the coach. */
 function follow(gaps: number[], sessions: number, start: DayHistoryItem[] = []): { hist: DayHistoryItem[]; rests: number } {
