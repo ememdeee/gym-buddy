@@ -1,4 +1,5 @@
 import type { DayType, Rir } from "../data/types";
+import type { SoundPack } from "../platform/sounds";
 
 export type WorkTimerMode = "countUp" | "countdown";
 
@@ -13,6 +14,8 @@ export interface Settings {
   soundOn: boolean;
   /** Timer sounds take over the audio session (pauses music, plays in silent mode). */
   beepOverMusic: boolean;
+  /** Which sound effects. Missing in settings and backups from before 0.3.0. */
+  soundPack?: SoundPack;
   keepScreenOn: boolean;
   mascotName: string;
   lastBackupAt: string | null;

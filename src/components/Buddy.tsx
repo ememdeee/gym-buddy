@@ -11,6 +11,7 @@ import nubL from "../mascot/art/nub-l.webp";
 import nubR from "../mascot/art/nub-r.webp";
 import tailsArt from "../mascot/art/tails.webp";
 import worry from "../mascot/art/worry.webp";
+import { playBuddy } from "../platform/audio";
 import "../mascot/buddy.css";
 
 export type { BuddyMood, BuddyReaction } from "../mascot/moods";
@@ -246,6 +247,7 @@ export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, rea
     t.n = now - t.at < 650 ? t.n + 1 : 1;
     t.at = now;
     if (now < t.busyUntil) return;
+    playBuddy();
     if (t.n >= 7) {
       t.n = 0;
       t.busyUntil = now + 2300;

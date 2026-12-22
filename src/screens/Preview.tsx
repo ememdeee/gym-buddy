@@ -16,7 +16,7 @@ import { MUSCLE_LABEL } from "../data/muscles";
 import { DAY_TITLE, ROUTINES } from "../data/routines";
 import type { DayType } from "../data/types";
 import { createSession } from "../session/actions";
-import { setSoundEnabled, unlockAudio } from "../platform/audio";
+import { configureSound, playSound, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
 
 export function Preview({ day }: { day: DayType }) {
@@ -57,8 +57,9 @@ export function Preview({ day }: { day: DayType }) {
   const start = async () => {
     if (starting) return;
     setStarting(true);
-    setSoundEnabled(data.settings.soundOn);
-    unlockAudio(data.settings.beepOverMusic);
+    configureSound(data.settings);
+    unlockAudio();
+    playSound("start");
     if (data.settings.keepScreenOn) void keepScreenOn(true);
     const s = await createSession(day, rec.dayType, short ? "short" : "normal", plan, deload);
     go(`session/${s.id}`, true);

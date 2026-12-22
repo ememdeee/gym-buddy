@@ -19,7 +19,8 @@ import { fmtKg } from "../coach/progression";
 import { repHint, weightHint, weightLabel } from "../coach/plan";
 import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
-import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
+import { finishedSound, savedSetSound } from "../session/sounds";
+import { configureSound, playSound, playTick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
 import { DemoButton, DemoCard } from "../demos";
 
@@ -29,7 +30,7 @@ export function SessionScreen({ id }: { id: string }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sheet, setSheet] = useState<null | "menu" | "end" | "pain" | "swap" | "list" | "edit">(null);
   const busy = useRef(false);
-  const unlocked = useRef(false);
+  const painSeen = useRef(false); // pain during a warm-up leaves no trace in the session
   const now = useNow(250);
 
   // What Buddy reacts to (see mascot/sessionBuddy.ts).
@@ -52,7 +53,7 @@ export function SessionScreen({ id }: { id: string }) {
       const [row, st, all] = await Promise.all([db.sessions.get(id), getSettings(), loadAll()]);
       if (!alive) return;
       setSettings(st);
-      setSoundEnabled(st.soundOn);
+      configureSound(st);
       setStates(computeStates(all.sessions, all.logs, id));
       setMine(all.logs.filter((l) => l.sessionId === id));
       setS(row ?? null);
@@ -63,6 +64,8 @@ export function SessionScreen({ id }: { id: string }) {
       void keepScreenOn(false);
     };
   }, [id]);
+
+  const hadPain = (x: Session) => painSeen.current || x.plan.some((p) => p.painStopped);
 
   const commit = useCallback(async (next: Session, log?: SetLog | null, done?: boolean) => {
     setS(next);
@@ -75,7 +78,8 @@ export function SessionScreen({ id }: { id: string }) {
       const fin = await finishSession(next, new Date());
       setS(fin);
       void keepScreenOn(false);
-      ding();
+      const sound = finishedSound(fin, hadPain(fin));
+      if (sound) playSound(sound);
     }
   }, []);
 
@@ -93,21 +97,21 @@ export function SessionScreen({ id }: { id: string }) {
     [],
   );
 
-  // Rest timer: "tik" every second for the last 5 seconds, ding + banner at the end.
+  // Rest timer: "tik" every second for the last 5 seconds, "ting" + banner at the end.
   const lastBeep = useRef<number | null>(null);
   useEffect(() => {
     if (!s || s.status !== "in_progress" || s.currentStep.phase !== "rest" || !s.currentStep.restEndsAt) return;
     const remaining = Math.ceil((s.currentStep.restEndsAt - now) / 1000);
     if (remaining <= 5 && remaining >= 1 && lastBeep.current !== remaining) {
       lastBeep.current = remaining;
-      tick();
+      playTick(remaining);
     }
     if (now >= s.currentStep.restEndsAt) {
       lastBeep.current = null;
       const late = Math.round((now - s.currentStep.restEndsAt) / 1000);
       let next = E.endRest(s, now, true);
       if (late > 5) next = { ...next, currentStep: { ...next.currentStep, coachNote: `Istirahat selesai ${late} detik lalu, ayo lanjut!` } };
-      ding();
+      playSound("restOver");
       void commit(next);
     }
   }, [now, s, commit]);
@@ -119,7 +123,7 @@ export function SessionScreen({ id }: { id: string }) {
     const started = s.currentStep.workStartedAt ?? now;
     if (now - started >= settings.workTimerSec * 1000 && workBeeped.current !== started) {
       workBeeped.current = started;
-      ding();
+      playSound("restOver");
     }
   }, [now, s, settings]);
 
@@ -134,11 +138,13 @@ export function SessionScreen({ id }: { id: string }) {
     );
   }
 
-  const onAnyTap = () => {
-    if (!unlocked.current) {
-      unlocked.current = true;
-      unlockAudio(settings.beepOverMusic);
-    }
+  const toggleSound = () => {
+    const next = { ...settings, soundOn: !settings.soundOn };
+    setSettings(next);
+    configureSound(next);
+    unlockAudio();
+    playSound("saved"); // only heard when it was just switched on
+    void saveSettings({ soundOn: next.soundOn });
   };
 
   if (s.currentStep.phase === "summary" || s.status !== "in_progress") return <SummaryView s={s} onDone={() => go("", true)} />;
@@ -195,9 +201,14 @@ export function SessionScreen({ id }: { id: string }) {
   const header = (
     <div className="col" style={{ gap: 8 }}>
       <div className="between">
-        <button className="iconbtn" aria-label="Menu sesi" onClick={() => setSheet("menu")}>
-          <Icon name="more" />
-        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="iconbtn" aria-label="Menu sesi" onClick={() => setSheet("menu")}>
+            <Icon name="more" />
+          </button>
+          <button className="iconbtn" aria-label={settings.soundOn ? "Matikan suara" : "Nyalakan suara"} onClick={toggleSound}>
+            <Icon name={settings.soundOn ? "sound" : "mute"} />
+          </button>
+        </div>
         <button className="linkbtn row" style={{ gap: 4 }} onClick={() => setSheet("list")} aria-haspopup="dialog">
           {phase === "warmup" ? DAY_TITLE[s.dayType] : `Latihan ${s.currentStep.itemIdx + 1} dari ${totalItems}`}
           <Icon name="chevDown" size={16} />
@@ -324,6 +335,7 @@ export function SessionScreen({ id }: { id: string }) {
               act(async () => {
                 if (w) {
                   const r = E.completeWarmupSet(s, Date.now());
+                  playSound("saved");
                   await commit(r.session, r.log);
                 } else await commit(E.finishWorkSet(s, Date.now()));
               })
@@ -350,6 +362,10 @@ export function SessionScreen({ id }: { id: string }) {
             onSave={(reps, rir) =>
               act(async () => {
                 const r = E.saveWorkSet(s, reps, rir, Date.now());
+                const earlier = mine.filter((l) => !l.isWarmup);
+                const result = judgeSet(r.log, earlier, light ? 0 : st?.bestE1rmKg);
+                // The last set of the session is answered by the finish sound in commit.
+                if (!r.done) playSound(savedSetSound({ result, exerciseDone: r.log.setIndex >= it.sets, pain: hadPain(s) }));
                 await commit(r.session, r.log, r.done);
               })
             }
@@ -414,7 +430,7 @@ export function SessionScreen({ id }: { id: string }) {
   }
 
   return (
-    <main className="screen session" style={phase === "rest" ? { gap: 12 } : undefined} onPointerDown={onAnyTap}>
+    <main className="screen session" style={phase === "rest" ? { gap: 12 } : undefined} onPointerUp={unlockAudio} onClickCapture={unlockAudio}>
       {header}
       {body}
 
@@ -477,6 +493,8 @@ export function SessionScreen({ id }: { id: string }) {
                 const fin = await finishSession(s, new Date());
                 setS(fin);
                 void keepScreenOn(false);
+                const sound = finishedSound(fin, hadPain(fin));
+                if (sound) playSound(sound);
               })
             }
           >
@@ -492,6 +510,7 @@ export function SessionScreen({ id }: { id: string }) {
           onConfirm={(reps, action) =>
             act(async () => {
               setSheet(null);
+              painSeen.current = true;
               const r = E.reportPain(s, reps, action, states, Date.now());
               if (!r.done) changePlan("pain", r.session);
               await commit(r.session, r.log, r.done);
