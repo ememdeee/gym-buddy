@@ -3,7 +3,7 @@ import { ROUTINES } from "../data/routines";
 import type { Rir } from "../data/types";
 import type { Cursor, PlanItem, Session, SetLog } from "../db/types";
 import { makePlanItem, type StateMap } from "../coach/plan";
-import { effectiveRepMax, fmtKg, midSessionSuggestion } from "../coach/progression";
+import { fmtKg, midSessionAdvice } from "../coach/progression";
 import { uuid } from "../db/db";
 
 export const WARMUP_REST_SEC = 60;
@@ -103,17 +103,12 @@ export function skipWarmupSets(s: Session): Session {
   return withCursor(s, { warmupIdx: currentItem(s).warmups.length, phase: "ready" });
 }
 
-export function targetRepMax(it: PlanItem, kg: number | null): number {
-  return effectiveRepMax(it.repMax, kg, getExercise(it.exerciseId));
-}
-
 /** Save a work set. Returns the new session, the log, and whether the session is done. */
 export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { session: Session; log: SetLog; done: boolean } {
   const it = currentItem(s);
   const ex = getExercise(it.exerciseId);
   const kg = it.currentKg ?? 0;
   const setNo = s.currentStep.setNo;
-  const repMax = targetRepMax(it, kg);
   const log: SetLog = {
     id: uuid(),
     sessionId: s.id,
@@ -123,7 +118,7 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
     recommendedWeightKg: it.recommendedKg,
     weightKg: kg,
     targetRepMin: it.repMin,
-    targetRepMax: repMax,
+    targetRepMax: it.repMax,
     reps,
     rir,
     pain: false,
@@ -132,14 +127,22 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
     restPlannedSec: it.restSec,
   };
 
-  const suggestion = midSessionSuggestion({ setNo, totalSets: it.sets, reps, rir, repMin: it.repMin, repMax, weightKg: kg, ex }) ?? undefined;
+  const before = it.doneSets ?? [];
+  const startedAt = s.currentStep.workStartedAt ?? now;
+  const lastEnd = before[before.length - 1]?.endedAt;
+  const doneSets = [...before, { weightKg: kg, reps, rir, restSec: lastEnd != null ? Math.max(0, (startedAt - lastEnd) / 1000) : null, endedAt: s.currentStep.workEndedAt ?? now }];
+  // Position in the exercise is setNo, also when an earlier set was skipped.
+  const advice = setNo < it.sets ? midSessionAdvice({ sets: doneSets, totalSets: doneSets.length + it.sets - setNo, repMin: it.repMin, repMax: it.repMax, ex }) : null;
+  const suggestion = advice && (advice.weightKg != null || advice.addRestSec) ? { weightKg: advice.weightKg ?? kg, text: advice.text, addRestSec: advice.addRestSec } : undefined;
   let coachNote: string;
   if (ex.minRir && rir === "0") coachNote = `${ex.name} jangan sampai habis ya, sisakan 1–2 rep biar aman.`;
-  else if (suggestion) coachNote = suggestion.text;
+  else if (advice) coachNote = advice.text;
+  else if (rir === "0" && setNo < it.sets) coachNote = `Set tadi sampai habis. Tetap ${fmtKg(kg)} kg, tapi sisakan 1–2 rep biar set berikutnya kuat.`;
   else coachNote = `Set tadi sisa ${rir === "1-2" ? "1–2" : rir} rep. Beban tetap ${fmtKg(kg)} kg.`;
 
+  const logged = withItem(s, s.currentStep.itemIdx, { doneSets });
   if (setNo < it.sets) {
-    const session = withCursor(s, {
+    const session = withCursor(logged, {
       setNo: setNo + 1,
       phase: "rest",
       restStartedAt: now,
@@ -151,8 +154,16 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
     });
     return { session, log, done: false };
   }
-  const r = afterItem(s, now, it.restSec, `${ex.name} beres! ${it.sets} set selesai.`);
+  const r = afterItem(logged, now, it.restSec, `${ex.name} beres! ${it.sets} set selesai.`);
   return { session: r.done ? r.session : withCursor(r.session, { coachNote: "Latihan ini beres. Minum dulu, siapkan alat berikutnya." }, ["suggestion"]), log, done: r.done };
+}
+
+/** 0 reps: nothing to log. Go straight to the next set, or the next exercise. */
+export function skipSet(s: Session, now: number): { session: Session; done: boolean } {
+  const it = currentItem(s);
+  const setNo = s.currentStep.setNo;
+  if (setNo < it.sets) return { session: withCursor(s, { setNo: setNo + 1, phase: "ready", coachNote: `Set ${setNo} dilewati.` }, ["suggestion"]), done: false };
+  return afterItem(withCursor(s, {}, ["suggestion", "coachNote"]), now, 0, `${getExercise(it.exerciseId).name} beres!`);
 }
 
 export function adjustRest(s: Session, deltaSec: number, now: number): Session {
@@ -165,9 +176,10 @@ export function endRest(s: Session, now: number, alert: boolean): Session {
   return withCursor(s, { phase: next, ...(alert ? { alertAt: now } : {}) }, ["restEndsAt", "restStartedAt", "restTotalSec", ...(alert ? [] : (["alertAt"] as (keyof Cursor)[]))]);
 }
 
-export function applySuggestion(s: Session): Session {
+export function applySuggestion(s: Session, now: number): Session {
   const sug = s.currentStep.suggestion;
   if (!sug) return s;
+  if (sug.addRestSec) return withCursor(adjustRest(s, sug.addRestSec, now), { coachNote: `Oke, istirahat ditambah. Set berikutnya tetap ${fmtKg(sug.weightKg)} kg, sisakan 1–2 rep.` }, ["suggestion"]);
   return withCursor(withItem(s, s.currentStep.itemIdx, { currentKg: sug.weightKg }), { coachNote: `Oke, set berikutnya ${fmtKg(sug.weightKg)} kg.` }, ["suggestion"]);
 }
 
@@ -181,7 +193,7 @@ function routineBase(s: Session, it: PlanItem) {
     routineExerciseId: it.routineExerciseId,
     alternatives: r?.alternativeExerciseIds ?? it.alternatives,
     sets: it.sets,
-    repMin: it.repMin,
+    repMin: r?.repMin ?? it.repMin,
     repMax: r?.repMax ?? it.repMax,
     restSec: it.restSec,
     warmups: r?.warmups,
@@ -228,7 +240,7 @@ export function reportPain(
         recommendedWeightKg: it.recommendedKg,
         weightKg: it.currentKg ?? 0,
         targetRepMin: it.repMin,
-        targetRepMax: targetRepMax(it, it.currentKg),
+        targetRepMax: it.repMax,
         reps,
         rir: null,
         pain: true,

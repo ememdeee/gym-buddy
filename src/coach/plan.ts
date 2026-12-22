@@ -2,12 +2,13 @@ import { getExercise } from "../data/exercises";
 import { ROUTINES } from "../data/routines";
 import type { DayType, Exercise } from "../data/types";
 import type { PlanItem, Settings } from "../db/types";
-import { applyLayoff, effectiveRepMax, fmtKg, roundTo, trendOf, type ExerciseState } from "./progression";
+import { applyLayoff, belowBar, effectiveRepMax, fmtKg, predictReps, roundTo, trendOf, type ExerciseState } from "./progression";
 
 export type StateMap = Record<string, ExerciseState | null | undefined>;
 
 export function warmupsFor(pairs: [number, number][] | undefined, workKg: number | null, ex: Exercise) {
-  if (!pairs || workKg == null || ex.assisted) return [];
+  // Below the bar weight we do not know what the number means, so no warm-up math.
+  if (!pairs || workKg == null || ex.assisted || belowBar(workKg, ex)) return [];
   const out: { weightKg: number; reps: number }[] = [];
   for (const [pct, reps] of pairs) {
     let w = roundTo(workKg * pct, ex.weightIncrementKg);
@@ -24,12 +25,13 @@ export function recommendationFor(exerciseId: string, states: StateMap, now: Dat
   const ex = getExercise(exerciseId);
   const st = states[exerciseId];
   if (!st) {
-    return { ex, recommendedKg: null as number | null, reason: "Latihan baru! Pakai beban yang terasa pas, nanti aku yang hitung selanjutnya.", trend: "new" as const };
+    return { ex, recommendedKg: null as number | null, easeMin: undefined as number | undefined, reason: "Latihan baru! Pakai beban yang terasa pas, nanti aku yang hitung selanjutnya.", trend: "new" as const };
   }
   const lay = applyLayoff(st, now, ex);
   return {
     ex,
     recommendedKg: lay.weightKg as number | null,
+    easeMin: lay.weightKg === st.nextWeightKg ? st.easeMin : undefined,
     reason: lay.reason ?? st.reason,
     trend: trendOf(lay.weightKg, st.workingWeightKg, ex),
   };
@@ -48,8 +50,9 @@ export function makePlanItem(
     routineExerciseId: base.routineExerciseId,
     alternatives,
     sets: base.sets,
-    repMin: base.repMin,
-    repMax: effectiveRepMax(base.repMax, r.recommendedKg, r.ex),
+    repMin: Math.min(base.repMin, r.easeMin ?? base.repMin),
+    // Fixed for the whole session, so the target does not move while typing a weight.
+    repMax: effectiveRepMax(base.repMin, base.repMax, r.recommendedKg, r.ex),
     restSec: base.restSec,
     warmups: warmupsFor(base.warmups, r.recommendedKg, r.ex),
     recommendedKg: r.recommendedKg,
@@ -103,4 +106,36 @@ export function weightLabel(kg: number | null, ex: Exercise): string {
   if (kg == null) return "isi beban";
   const unit = ex.assisted ? "kg bantuan" : "kg";
   return `${fmtKg(kg)} ${unit}${ex.weightMode === "perHand" ? " /tangan" : ""}`;
+}
+
+/** What to type for lifts with a bar, with a check of the number. */
+export function weightHint(kg: number | null, ex: Exercise): string | null {
+  if (ex.equipment === "ezbar") return "Isi beban total: bar + semua pelat.";
+  const bar = ex.barWeightKg;
+  if (bar == null) return null;
+  if (kg != null && belowBar(kg, ex)) return `${fmtKg(kg)} kg di bawah bar standar (${fmtKg(bar)} kg). Kalau itu cuma pelatnya, tambahkan berat bar. Kalau bar-mu memang lebih ringan, biarkan saja.`;
+  if (kg === bar) return `Beban total: bar ${fmtKg(bar)} kg tanpa pelat.`;
+  if (kg != null) return `Beban total: bar ${fmtKg(bar)} kg + pelat ${fmtKg((kg - bar) / 2)} kg di tiap sisi.`;
+  return `Isi beban total: bar (${fmtKg(bar)} kg) + semua pelat.`;
+}
+
+/** Reps to prefill for a set, plus a short goal. Converts when the weight changed. */
+export function repHint(state: ExerciseState | null | undefined, it: PlanItem, setNo: number): { reps: number; source: string; goal?: string } {
+  const ex = getExercise(it.exerciseId);
+  const today = it.doneSets?.filter((s) => s.reps > 0) ?? [];
+  const idx = state ? Object.keys(state.lastSets).map(Number).filter((k) => k <= setNo && state.lastSets[k].reps > 0).sort((a, b) => b - a)[0] : undefined;
+  const last = idx != null ? state!.lastSets[idx] : undefined;
+  const from = last ?? today[today.length - 1];
+  const fallback = { reps: it.repMin, source: "Ubah sesuai rep yang berhasil" };
+  if (!from) return fallback;
+  if (it.currentKg == null || from.weightKg === it.currentKg) {
+    if (!last) return { reps: from.reps, source: "Terisi dari set sebelumnya" };
+    const goal = idx === setNo && from.reps < it.repMax ? `Sesi lalu set ini ${from.reps} rep. Coba ${from.reps + 1} ya.` : undefined;
+    return { reps: from.reps, source: "Terisi dari sesi lalu", goal };
+  }
+  const p = predictReps(from.weightKg, from.reps, it.currentKg, ex);
+  // Far apart (or plates only vs total): an estimate would be nonsense.
+  if (p == null || p < 1 || p > 30 || belowBar(from.weightKg, ex) !== belowBar(it.currentKg, ex)) return fallback;
+  const reps = Math.floor(p);
+  return { reps, source: "Perkiraan, karena bebannya beda", goal: last ? `Beban beda dari sesi lalu, perkiraan sekitar ${reps} rep.` : undefined };
 }

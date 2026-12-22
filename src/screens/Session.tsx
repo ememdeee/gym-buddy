@@ -13,7 +13,7 @@ import { Progress, RepStepper, Sheet, TimerRing, WeightStepper, fmtClock, useNow
 import { computeStates } from "../coach/history";
 import type { StateMap } from "../coach/plan";
 import { fmtKg } from "../coach/progression";
-import { weightLabel } from "../coach/plan";
+import { repHint, weightHint, weightLabel } from "../coach/plan";
 import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
 import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
@@ -208,9 +208,11 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="card col">
             <div className="between">
               <div className="label">Beban set ini</div>
-              <div className="small bold muted">target {it.repMin}–{E.targetRepMax(it, it.currentKg)} rep</div>
+              <div className="small bold muted">target {it.repMin}–{it.repMax} rep</div>
             </div>
             <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={(kg) => void commit(E.setWeight(s, kg))} />
+            {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
+            {repHint(st, it, s.currentStep.setNo).goal && <div className="small bold strong center">{repHint(st, it, s.currentStep.setNo).goal}</div>}
           </div>
         )}
         <div className="grow" />
@@ -245,7 +247,7 @@ export function SessionScreen({ id }: { id: string }) {
         </TimerRing>
         <div className="center">
           <div className="h2 tabnum">{w ? weightLabel(w.weightKg, ex) : weightLabel(it.currentKg, ex)}</div>
-          <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${E.targetRepMax(it, it.currentKg)}`} rep</div>
+          <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${it.repMax}`} rep</div>
         </div>
         <div className="grow" />
         <div className="row">
@@ -273,8 +275,13 @@ export function SessionScreen({ id }: { id: string }) {
             key={`${s.currentStep.itemIdx}-${s.currentStep.setNo}`}
             s={s}
             elapsedSec={Math.round(((s.currentStep.workEndedAt ?? now) - started) / 1000)}
-            fromLast={!!st}
-            prefill={st?.lastReps[s.currentStep.setNo] ?? lastRepsFallback(st?.lastReps, s.currentStep.setNo) ?? it.repMin}
+            hint={repHint(st, it, s.currentStep.setNo)}
+            onSkipSet={() =>
+              act(async () => {
+                const r = E.skipSet(s, Date.now());
+                await commit(r.session, null, r.done);
+              })
+            }
             onPain={() => setSheet("pain")}
             onSave={(reps, rir) =>
               act(async () => {
@@ -320,7 +327,7 @@ export function SessionScreen({ id }: { id: string }) {
                 ? nextEx.name
                 : warm
                   ? `Pemanasan ${s.currentStep.warmupIdx + 1} · ${weightLabel(it.warmups[s.currentStep.warmupIdx].weightKg, ex)}`
-                  : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${E.targetRepMax(it, it.currentKg)} rep`}
+                  : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${it.repMax} rep`}
             </div>
           </div>
         </div>
@@ -328,8 +335,8 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="card tip col">
             <div className="bold strong">{sug.text}</div>
             <div className="row">
-              <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => void commit(E.applySuggestion(s))}>Pakai saran</button>
-              <button className="btn sm white grow" onClick={() => void commit(E.dismissSuggestion(s))}>Tetap</button>
+              <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => void commit(E.applySuggestion(s, Date.now()))}>{sug.addRestSec ? "Tambah 1 menit" : `Pakai ${fmtKg(sug.weightKg)} kg`}</button>
+              <button className="btn sm white grow" onClick={() => void commit(E.dismissSuggestion(s))}>{sug.addRestSec ? "Nggak usah" : `Tetap ${fmtKg(it.currentKg ?? 0)} kg`}</button>
             </div>
           </div>
         ) : (
@@ -452,13 +459,8 @@ export function SessionScreen({ id }: { id: string }) {
 
 function unitOf(ex: ReturnType<typeof getExercise>) {
   if (ex.assisted) return "kg bantuan";
+  if (ex.barWeightKg || ex.equipment === "ezbar") return "kg total";
   return ex.weightMode === "perHand" ? "kg per tangan" : "kg";
-}
-
-function lastRepsFallback(last: Record<number, number> | undefined, setNo: number): number | undefined {
-  if (!last) return undefined;
-  const keys = Object.keys(last).map(Number).filter((k) => k <= setNo).sort((a, b) => b - a);
-  return keys.length ? last[keys[0]] : undefined;
 }
 
 function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void }) {
@@ -474,7 +476,7 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
         <div className="between" style={{ alignItems: "flex-start" }}>
           <div>
             <div className="title" style={{ fontSize: 22 }}>{ex.name}</div>
-            <div className="small bold muted">{it.sets} set × {it.repMin}–{E.targetRepMax(it, it.currentKg)} rep · {muscles}</div>
+            <div className="small bold muted">{it.sets} set × {it.repMin}–{it.repMax} rep · {muscles}</div>
           </div>
           {it.alternatives.length > 0 && (
             <button className="btn sm white" onClick={onSwap}>
@@ -493,6 +495,7 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
       <div className="card col">
         <div className="label">{firstTime ? "Beban yang kamu pakai" : "Beban rekomendasi"}</div>
         <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={onWeight} />
+        {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
         <div className="card tip small bold strong row" style={{ padding: 12 }}>
           <Buddy mood="idle" size={34} />
           <span>{firstTime ? `Latihan baru! Pakai beban yang terasa pas buat ${it.repMin}–${it.repMax} rep, nanti aku yang hitung selanjutnya.` : it.reason}</span>
@@ -540,10 +543,10 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
   );
 }
 
-function LogSheet({ s, elapsedSec, prefill, fromLast, onSave, onPain }: { s: Session; elapsedSec: number; prefill: number; fromLast: boolean; onSave: (reps: number, rir: Rir) => void; onPain: () => void }) {
+function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain }: { s: Session; elapsedSec: number; hint: ReturnType<typeof repHint>; onSave: (reps: number, rir: Rir) => void; onSkipSet: () => void; onPain: () => void }) {
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
-  const [reps, setReps] = useState(prefill);
+  const [reps, setReps] = useState(hint.reps);
   const [rir, setRir] = useState<Rir | null>(null);
   return (
     <Sheet>
@@ -554,7 +557,7 @@ function LogSheet({ s, elapsedSec, prefill, fromLast, onSave, onPain }: { s: Ses
       <div className="col">
         <div className="h2 center">Berapa rep berhasil?</div>
         <RepStepper value={reps} onChange={setReps} />
-        <div className="tiny muted center bold">{fromLast ? "Terisi dari sesi lalu" : "Ubah sesuai rep yang berhasil"} · target {it.repMin}–{E.targetRepMax(it, it.currentKg)}</div>
+        <div className="tiny muted center bold">{hint.source} · target {it.repMin}–{it.repMax}</div>
       </div>
       <div className="col">
         <div className="h2 center">Masih kuat berapa rep lagi?</div>
@@ -567,9 +570,13 @@ function LogSheet({ s, elapsedSec, prefill, fromLast, onSave, onPain }: { s: Ses
           ))}
         </div>
       </div>
-      <button className="btn primary block" disabled={rir == null} onClick={() => rir && onSave(reps, rir)}>
-        {rir == null ? "Pilih sisa rep dulu" : "Simpan & Istirahat"}
-      </button>
+      {reps <= 0 ? (
+        <button className="btn primary block" onClick={onSkipSet}>0 rep, lewati set ini</button>
+      ) : (
+        <button className="btn primary block" disabled={rir == null} onClick={() => rir && onSave(reps, rir)}>
+          {rir == null ? "Pilih sisa rep dulu" : "Simpan & Istirahat"}
+        </button>
+      )}
       <button className="btn ghost" onClick={onPain}>
         <Icon name="alert" size={18} />
         Sakit / nyeri

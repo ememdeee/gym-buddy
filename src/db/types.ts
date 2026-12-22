@@ -36,6 +36,8 @@ export interface PlanItem {
   currentKg: number | null;
   reason: string;
   trend: "up" | "same" | "down" | "new";
+  /** Work sets done today, for the coach's advice between sets. */
+  doneSets?: { weightKg: number; reps: number; rir: Rir | null; restSec: number | null; endedAt: number }[];
   skipped?: boolean;
   painStopped?: boolean;
 }
@@ -43,6 +45,8 @@ export interface PlanItem {
 export interface Suggestion {
   weightKg: number;
   text: string;
+  /** Set = offer more rest instead of another weight. */
+  addRestSec?: number;
 }
 
 export interface Cursor {
