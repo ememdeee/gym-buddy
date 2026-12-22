@@ -1,13 +1,27 @@
-import { memo, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { FIDGET_COUNT, Jelly, playBlink, playFidget, playReaction, playTails } from "../mascot/motion";
-import { LOOKS, REACTION, type BuddyMood, type BuddyReaction, type Eyes, type Face, type Fx, type Mouth } from "../mascot/moods";
+import { LOOKS, REACTION, type BuddyMood, type BuddyReaction, type Eyes, type Face, type Fx, type Mouth, type Part } from "../mascot/moods";
+import armL from "../mascot/art/arm-l.webp";
+import armR from "../mascot/art/arm-r.webp";
+import barbell from "../mascot/art/barbell.webp";
+import bodyArt from "../mascot/art/body.webp";
+import bottle from "../mascot/art/bottle.webp";
+import chin from "../mascot/art/chin.webp";
+import nubL from "../mascot/art/nub-l.webp";
+import nubR from "../mascot/art/nub-r.webp";
+import tailsArt from "../mascot/art/tails.webp";
+import worry from "../mascot/art/worry.webp";
 import "../mascot/buddy.css";
 
 export type { BuddyMood, BuddyReaction } from "../mascot/moods";
 /** What the user did to Buddy directly. */
 export type BuddyPlay = "tap" | "flip" | "dizzy" | "pet" | "drag";
 
-const INK = "#2B2B31";
+/** Drawn behind the body, then in front of it. All pictures share one canvas, so they line up. */
+const BACK: [Part, string][] = [["armL", armL], ["armR", armR], ["barbell", barbell]];
+const FRONT: [Part, string][] = [["nubL", nubL], ["nubR", nubR], ["chin", chin], ["worry", worry], ["bottle", bottle]];
+
+const INK = "#33211F";
 const FIDGET_MOODS = new Set<BuddyMood>(["idle", "wave", "soft", "ready", "proud"]);
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24,11 +38,8 @@ export interface BuddyProps {
   onPlay?: (kind: BuddyPlay) => void;
 }
 
-/** Buddy, the grey mochi coach with a yellow headband (viewBox 0 0 124 110). */
+/** Buddy, the grey mochi coach with a yellow headband. Pictures from scripts/buddy-art, face in SVG (viewBox 0 0 124 110). */
 export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, react, reactKey, calm: calmProp, onPlay }: BuddyProps) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const body = `url(#b${id})`;
-  const band = `url(#h${id})`;
   const look = LOOKS[mood];
   const calm = calmProp || mood === "worried";
 
@@ -36,10 +47,12 @@ export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, rea
   const fx = useRef<HTMLSpanElement>(null);
   const pull = useRef<HTMLSpanElement>(null);
   const lids = useRef<SVGGElement>(null);
-  const tails = useRef<SVGGElement>(null);
+  const tails = useRef<HTMLImageElement>(null);
   const jelly = useRef<Jelly | null>(null);
   const [face, setFace] = useState<(Face & { fx?: Fx }) | null>(null);
   const faceTimer = useRef(0);
+  // No floating face while the body picture is still loading.
+  const [loaded, setLoaded] = useState(false);
   const [awake, setAwake] = useState(true);
   const cb = useRef(onPlay);
   cb.current = onPlay;
@@ -257,13 +270,15 @@ export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, rea
   const on = (yes: boolean) => (yes ? "v on" : "v");
   const eyes = (k: Eyes) => on(shown.eyes === k);
   const mouth = (k: Mouth) => on(shown.mouth === k);
-  const arm = ([x, y, rot, s = 1]: readonly [number, number, number, number?]): CSSProperties => ({ transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${s})` });
-  const line = { fill: "none", stroke: INK, strokeWidth: 3.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const line = { fill: "none", stroke: INK, strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const part = ([name, src]: [Part, string]) => (
+    <img key={name} src={src} alt="" draggable={false} className={`art part ${name} ${look.parts.includes(name) ? "on" : ""} ${name === "armL" || name === "armR" ? (look.arms ?? "") : ""}`} />
+  );
 
   return (
     <span
       ref={root}
-      className={`buddy loop-${look.loop} ${awake ? "" : "still"}`}
+      className={`buddy loop-${look.loop} ${awake ? "" : "still"} ${loaded ? "" : "loading"}`}
       data-mood={mood}
       role="img"
       aria-label={label ?? "Buddy, coach kamu"}
@@ -274,101 +289,48 @@ export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, rea
       onPointerCancel={(e) => end(e, true)}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <svg className="bl b-ground" viewBox="0 0 124 110" aria-hidden="true">
-        <ellipse cx="60" cy="104" rx="34" ry="5" fill="#E2E2DE" />
-      </svg>
+      <span className="b-ground" />
       <span className="b-loop">
         <span className="b-fx" ref={fx}>
           <span className="b-pull" ref={pull}>
             <span className="b-breathe">
-              <svg className={`bl b-armL ${look.arms === "pump" ? "pump" : ""}`} viewBox="0 0 124 110" aria-hidden="true">
-                <g className="pose" style={arm(look.armL)}><ellipse rx="7" ry="10" fill={body} stroke={INK} strokeWidth="3" /></g>
-              </svg>
-              <svg className={`bl b-armR ${look.arms ?? ""}`} viewBox="0 0 124 110" aria-hidden="true">
-                <g className="pose" style={arm(look.armR)}><ellipse rx="7" ry="10" fill={body} stroke={INK} strokeWidth="3" /></g>
-              </svg>
+              <img src={tailsArt} alt="" draggable={false} className="art b-tails" ref={tails} />
+              {BACK.map(part)}
+              <img src={bodyArt} alt="" draggable={false} className="art" ref={(el) => { if (el?.complete) setLoaded(true); }} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
               <svg className="bl" viewBox="0 0 124 110" aria-hidden="true">
-                <defs>
-                  <radialGradient id={`b${id}`} cx="38%" cy="30%" r="78%">
-                    <stop offset="0" stopColor="#FAFAFB" />
-                    <stop offset=".55" stopColor="#D6D6DC" />
-                    <stop offset="1" stopColor="#A4A4AE" />
-                  </radialGradient>
-                  <linearGradient id={`h${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#FFC233" />
-                    <stop offset="1" stopColor="#E89F00" />
-                  </linearGradient>
-                </defs>
-                <path d="M60 14C92 14 108 40 108 66C108 90 88 100 60 100C32 100 12 90 12 66C12 40 28 14 60 14Z" fill={body} stroke={INK} strokeWidth="3" />
-                <ellipse cx="60" cy="90" rx="27" ry="8" fill="#FAFAFB" opacity=".55" />
-                <ellipse cx="42" cy="28" rx="10" ry="4.5" fill="#FFFFFF" opacity=".7" transform="rotate(-22 42 28)" />
-                <path d="M15 47C40 37 80 37 105 47L106 57C80 47 40 47 14 57Z" fill={band} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-                <path d="M17 51.5C40 42.5 80 42.5 104 51.5" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
-                <g className="b-tails" ref={tails}>
-                  <path d="M16 50L3 42L5 53Z" fill={band} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-                  <path d="M16 53L3 62L12 64Z" fill={band} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-                </g>
-                <g className="b-cheeks">
-                  <ellipse cx="35" cy="79" rx="7" ry="4" fill="#FFA3A3" opacity=".85" />
-                  <ellipse cx="85" cy="79" rx="7" ry="4" fill="#FFA3A3" opacity=".85" />
-                </g>
                 <g className="b-face">
-                  <g className={on(shown.brows === "fierce")}><path d="M39 58.5L51 61.5M81 58.5L69 61.5" {...line} strokeWidth="3" /></g>
-                  <g className={on(shown.brows === "worry")}><path d="M39 62.5L50 58.5M81 62.5L70 58.5" {...line} strokeWidth="2.8" /></g>
+                  <g className={on(shown.brows === "fierce")}><path d="M41.6 53.4L48.4 55.2M78.4 53.4L71.6 55.2" {...line} /></g>
+                  <g className={on(shown.brows === "worry")}><path d="M41.8 55.4L48 53M78.2 55.4L72 53" {...line} strokeWidth="1.7" /></g>
                   <g className="b-gaze">
                     <g className="b-lids" ref={lids}>
-                      <g className={eyes("open")}>
-                        <circle cx="46" cy="69" r="5.5" fill={INK} />
-                        <circle cx="74" cy="69" r="5.5" fill={INK} />
-                        <circle cx="47.8" cy="67.2" r="1.9" fill="#FFFFFF" />
-                        <circle cx="75.8" cy="67.2" r="1.9" fill="#FFFFFF" />
-                      </g>
-                      <g className={eyes("wide")}>
-                        <circle cx="46" cy="68" r="7" fill={INK} />
-                        <circle cx="74" cy="68" r="7" fill={INK} />
-                        <circle cx="48.4" cy="65.6" r="2.6" fill="#FFFFFF" />
-                        <circle cx="76.4" cy="65.6" r="2.6" fill="#FFFFFF" />
-                        <circle cx="44" cy="70.6" r="1.2" fill="#FFFFFF" />
-                        <circle cx="72" cy="70.6" r="1.2" fill="#FFFFFF" />
-                      </g>
+                      <g className={eyes("open")}>{EYES.map((x) => <Bead key={x} x={x} rx={3.65} ry={3.95} />)}</g>
+                      <g className={eyes("wide")}>{EYES.map((x) => <Bead key={x} x={x} rx={4.4} ry={4.9} />)}</g>
                     </g>
                   </g>
-                  <g className={eyes("happy")}><path d="M41 70Q46 64 51 70M69 70Q74 64 79 70" {...line} /></g>
-                  <g className={eyes("closed")}><path d="M41 69Q46 73 51 69M69 69Q74 73 79 69" {...line} /></g>
-                  <g className={eyes("squeeze")}><path d="M41.5 65L50 69L41.5 73M78.5 65L70 69L78.5 73" {...line} /></g>
+                  <g className={eyes("happy")}><path d="M42.6 62Q46.200 56.200 49.800 62M70.200 62Q73.800 56.200 77.400 62" {...line} /></g>
+                  <g className={eyes("closed")}><path d="M42.6 60Q46.200 63.800 49.800 60M70.200 60Q73.800 63.800 77.400 60" {...line} /></g>
+                  <g className={eyes("squeeze")}><path d="M43 57.800L48.800 60.500L43 63.200M77 57.800L71.200 60.500L77 63.200" {...line} /></g>
                   <g className={eyes("dizzy")}>
-                    <path d="M46 69a1.6 1.6 0 0 1 3 1a3.6 3.6 0 0 1-6.6-1.4a5.4 5.4 0 0 1 9.6-2.4M74 69a1.6 1.6 0 0 1 3 1a3.6 3.6 0 0 1-6.6-1.4a5.4 5.4 0 0 1 9.6-2.4" {...line} strokeWidth="2.2" />
+                    {EYES.map((x) => <path key={x} transform={`translate(${x} 60.5) scale(.8)`} d="M0 0a1.6 1.6 0 0 1 3 1a3.6 3.6 0 0 1-6.6-1.4a5.4 5.4 0 0 1 9.6-2.4" {...line} />)}
                   </g>
                   <g className="b-mouth">
-                    <g className={mouth("smile")}><path d="M54 79Q60 84 66 79" {...line} strokeWidth="2.8" /></g>
-                    <g className={mouth("small")}><path d="M56 80Q60 82.5 64 80" {...line} strokeWidth="2.8" /></g>
+                    <g className={mouth("smile")}><path d="M55.800 65.300Q57.900 68.900 60 65.700Q62.100 68.900 64.200 65.300" {...line} strokeWidth="1.7" /></g>
+                    <g className={mouth("cat")}><path d="M54.800 65Q57.400 70 60 65.800Q62.600 70 65.200 65" {...line} /></g>
+                    <g className={mouth("small")}><path d="M57.200 66Q60 68 62.800 66" {...line} strokeWidth="1.7" /></g>
                     <g className={mouth("grin")}>
-                      <path d="M53 78Q60 88 67 78Z" fill={INK} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-                      <ellipse cx="60" cy="83.5" rx="3.6" ry="2" fill="#FFA3A3" />
+                      <path d="M55.400 65H64.600Q64.200 72 60 72Q55.800 72 55.400 65Z" fill="#4C1519" stroke={INK} strokeWidth="1.300" strokeLinejoin="round" />
+                      <path d="M57 70.300Q60 67.600 63 70.300Q61.900 71.500 60 71.500Q58.100 71.500 57 70.300Z" fill="#DE7F84" />
                     </g>
-                    <g className={mouth("o")}><ellipse cx="60" cy="81" rx="3.4" ry="3.8" fill={INK} /></g>
-                    <g className={mouth("wavy")}><path d="M53 81.5Q55.5 78.5 58 81.5T63 81.5T67 80.5" {...line} strokeWidth="2.6" /></g>
-                    <g className={mouth("cat")}><path d="M52.5 78.5Q56 84 60 79.5Q64 84 67.5 78.5" {...line} strokeWidth="2.8" /></g>
+                    <g className={mouth("o")}><ellipse cx="60" cy="67.300" rx="2.100" ry="2.500" fill="#4C1519" /></g>
+                    <g className={mouth("wavy")}><path d="M55.600 67.400Q57.100 65.300 58.600 67.200T61.600 67.200T64.400 66.700" {...line} strokeWidth="1.700" /></g>
                     <g className={mouth("pant")}>
-                      <path d="M53.5 78Q60 76 66.5 78Q66 86 60 86Q54 86 53.5 78Z" fill={INK} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-                      <path d="M56.5 82.5H63.5V87A3.5 3.5 0 0 1 56.5 87Z" fill="#FFA3A3" stroke={INK} strokeWidth="1.6" />
+                      <path d="M55.600 65.200Q60 64.200 64.400 65.200Q64 70.800 60 70.800Q56 70.800 55.600 65.200Z" fill="#4C1519" stroke={INK} strokeWidth="1.300" strokeLinejoin="round" />
+                      <path d="M57.800 68.300H62.200V71.400A2.200 2.200 0 0 1 57.800 71.400Z" fill="#DE7F84" />
                     </g>
                   </g>
                 </g>
               </svg>
-              <svg className={`bl b-front chin ${look.front === "chin" && !face ? "on" : ""}`} viewBox="0 0 124 110" aria-hidden="true">
-                <ellipse cx="72" cy="91" rx="8" ry="6.5" fill={body} stroke={INK} strokeWidth="3" transform="rotate(-25 72 91)" />
-              </svg>
-              <svg className={`bl b-front worry ${look.front === "worry" ? "on" : ""}`} viewBox="0 0 124 110" aria-hidden="true">
-                <ellipse cx="50" cy="92" rx="7" ry="5.5" fill={body} stroke={INK} strokeWidth="2.8" transform="rotate(20 50 92)" />
-                <ellipse cx="70" cy="92" rx="7" ry="5.5" fill={body} stroke={INK} strokeWidth="2.8" transform="rotate(-20 70 92)" />
-              </svg>
-              <svg className={`bl b-front bottle ${look.front === "bottle" ? "on" : ""}`} viewBox="0 0 124 110" aria-hidden="true">
-                <rect x="95" y="52" width="16" height="34" rx="6" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
-                <rect x="95" y="64" width="16" height="12" fill="#FFC233" stroke={INK} strokeWidth="2.5" />
-                <rect x="99" y="46" width="8" height="7" rx="2" fill={INK} />
-                <ellipse cx="96" cy="80" rx="8" ry="7" fill={body} stroke={INK} strokeWidth="3" />
-              </svg>
+              {FRONT.map(part)}
             </span>
           </span>
         </span>
@@ -378,11 +340,25 @@ export const Buddy = memo(function Buddy({ mood = "idle", size = 160, label, rea
   );
 });
 
+const EYES = [46.2, 73.8];
+
+/** A glossy black bead eye. */
+function Bead({ x, rx, ry }: { x: number; rx: number; ry: number }) {
+  return (
+    <>
+      <ellipse cx={x} cy="60.5" rx={rx} ry={ry} fill="#0E0B0D" />
+      <ellipse cx={x} cy={60.5 + ry * 0.45} rx={rx * 0.62} ry={ry * 0.36} fill="#4A434C" opacity=".55" />
+      <ellipse cx={x - rx * 0.3} cy={60.5 - ry * 0.42} rx={rx * 0.27} ry={ry * 0.24} fill="#FFFFFF" />
+      <circle cx={x + rx * 0.34} cy={60.5 + ry * 0.34} r={rx * 0.13} fill="#FFFFFF" opacity=".6" />
+    </>
+  );
+}
+
 const STAR = "M0-8l2 6 6 2-6 2-2 6-2-6-6-2 6-2z";
 
 /** Little drawings around Buddy. Each one is its own layer, so it can move cheaply. */
 function Effect({ kind }: { kind: Fx }) {
-  const star = (x: number, y: number, s = 1) => <path d={STAR} transform={`translate(${x} ${y}) scale(${s})`} fill="#FFC233" stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />;
+  const star = (x: number, y: number, s = 1) => <path d={STAR} transform={`translate(${x} ${y}) scale(${s})`} fill="#FFC93F" stroke="#E09A0A" strokeWidth="1" strokeLinejoin="round" />;
   const layer = (i: number, children: React.ReactNode, cls: string) => (
     <svg key={`${kind}${i}`} className={`bl e ${cls} e${i}`} viewBox="0 0 124 110" aria-hidden="true">{children}</svg>
   );
@@ -392,22 +368,22 @@ function Effect({ kind }: { kind: Fx }) {
     case "stars":
       return <>{layer(0, star(116, 18), "twinkle")}{layer(1, star(7, 14, 0.8), "twinkle")}{layer(2, star(100, 3, 0.6), "twinkle")}</>;
     case "zzz":
-      return <>{[0, 1, 2].map((i) => layer(i, <path d={["M94 26h8l-8 9h8", "M104 12h9l-9 10h9", "M112-3h10l-10 11h10"][i]} fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />, "zzz"))}</>;
+      return <>{[0, 1, 2].map((i) => layer(i, <path d={["M94 26h8l-8 9h8", "M104 12h9l-9 10h9", "M112-3h10l-10 11h10"][i]} fill="none" stroke="#77707F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />, "zzz"))}</>;
     case "sweat":
-      return <>{[0, 1].map((i) => layer(i, <path d={["M108 34q5 7 0 10q-5-3 0-10z", "M13 28q5 7 0 10q-5-3 0-10z"][i]} fill="#FFFFFF" stroke={INK} strokeWidth="2" strokeLinejoin="round" />, "sweat"))}</>;
+      return <>{[0, 1].map((i) => layer(i, <path d={["M108 34q5 7 0 10q-5-3 0-10z", "M13 28q5 7 0 10q-5-3 0-10z"][i]} fill="#CBE8F8" stroke="#86B9D6" strokeWidth="1.2" strokeLinejoin="round" />, "sweat"))}</>;
     case "bang":
       return layer(0, (
         <g transform="translate(104 8) rotate(14)" strokeLinecap="round">
-          <path d="M0-10V2" stroke={INK} strokeWidth="9" />
-          <circle cy="10.5" r="4.6" fill={INK} />
+          <path d="M0-10V2" stroke="#D98E00" strokeWidth="7.5" />
+          <circle cy="10.5" r="4.1" fill="#D98E00" />
           <path d="M0-10V2" stroke="#FFC233" strokeWidth="4.6" />
           <circle cy="10.5" r="2.4" fill="#FFC233" />
         </g>
       ), "bang");
     case "dots":
-      return <>{[0, 1, 2].map((i) => layer(i, <circle cx={[101, 109, 118][i]} cy={[24, 13, 0][i]} r={[2.4, 3.6, 5.2][i]} fill="#FFFFFF" stroke={INK} strokeWidth="2" />, "dots"))}</>;
+      return <>{[0, 1, 2].map((i) => layer(i, <circle cx={[101, 109, 118][i]} cy={[24, 13, 0][i]} r={[2.4, 3.6, 5.2][i]} fill="#FFFFFF" stroke="#B4AFBB" strokeWidth="1.4" />, "dots"))}</>;
     case "hearts":
-      return <>{[0, 1, 2].map((i) => layer(i, <path d="M0 5C-9-2-5-9 0-4.5C5-9 9-2 0 5z" transform={`translate(${[104, 18, 88][i]} ${[24, 20, 8][i]}) scale(${[1.1, 0.95, 0.75][i]})`} fill="#FFA3A3" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />, "hearts"))}</>;
+      return <>{[0, 1, 2].map((i) => layer(i, <path d="M0 5C-9-2-5-9 0-4.5C5-9 9-2 0 5z" transform={`translate(${[104, 18, 88][i]} ${[24, 20, 8][i]}) scale(${[1.1, 0.95, 0.75][i]})`} fill="#F59AA0" stroke="#DB747C" strokeWidth="1" strokeLinejoin="round" />, "hearts"))}</>;
     case "swirl":
       return <>{[0, 1, 2].map((i) => <span key={i} className={`e orbit e${i}`}><svg viewBox="-10 -10 20 20" aria-hidden="true">{star(0, 0)}</svg></span>)}</>;
   }
