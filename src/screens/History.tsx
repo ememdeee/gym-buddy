@@ -3,6 +3,8 @@ import { useAppData } from "../app/useData";
 import { go } from "../app/router";
 import { dayName, minutes, monthTitle, shortDate } from "../app/format";
 import { Buddy } from "../components/Buddy";
+import { SaysText, useChatter } from "../mascot/BuddySays";
+import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { DAY_SHORT, DAY_TITLE } from "../data/routines";
 import { fmtKg } from "../coach/progression";
@@ -34,6 +36,10 @@ export function History() {
     return { finished, byDay, exercises };
   }, [data]);
 
+  const [opened] = useState(() => Date.now());
+  const count = view?.finished.length;
+  const { text: buddyText, play } = useChatter(count == null ? "" : lineFor(`history-${opened}-${count > 0}`, count ? "history" : "historyEmpty", { n: count }));
+
   if (!data || !view) return <div className="screen" />;
 
   const first = new Date(month);
@@ -48,7 +54,13 @@ export function History() {
 
   return (
     <main className="screen">
-      <div className="title">Riwayat</div>
+      <div className="between">
+        <div className="grow col" style={{ gap: 4 }}>
+          <div className="title">Riwayat</div>
+          <SaysText text={buddyText} />
+        </div>
+        {view.finished.length > 0 && <Buddy mood="idle" size={72} react="nod" reactKey={tab} onPlay={play} />}
+      </div>
 
       <div className="chips">
         <button className={`chip ${tab === "sessions" ? "on" : ""}`} onClick={() => setTab("sessions")}>Sesi</button>
@@ -57,7 +69,7 @@ export function History() {
 
       {view.finished.length === 0 ? (
         <div className="card col center" style={{ alignItems: "center", padding: 28 }}>
-          <Buddy mood="wave" size={110} />
+          <Buddy mood="wave" size={110} onPlay={play} />
           <div className="h2">Belum ada latihan.</div>
           <div className="small muted">Sesi pertamamu akan muncul di sini.</div>
         </div>

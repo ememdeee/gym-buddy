@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppData } from "../app/useData";
 import { go } from "../app/router";
-import { daysAgo, greeting, longDate, minutes, shortDate } from "../app/format";
+import { daysAgo, longDate, minutes, shortDate } from "../app/format";
 import { Buddy } from "../components/Buddy";
+import { BuddySays } from "../mascot/BuddySays";
+import { homeHello } from "../mascot/homeBuddy";
+import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/ui";
 import { dayHistory } from "../coach/history";
@@ -22,6 +25,13 @@ export function Home() {
   const [installOpen, setInstallOpen] = useState(false);
   const [confirmAgain, setConfirmAgain] = useState(false);
   const now = useMemo(() => new Date(), []);
+
+  // Buddy arrives waving (or half asleep after days away), then settles down.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(true), 4500);
+    return () => clearTimeout(t);
+  }, []);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -56,13 +66,16 @@ export function Home() {
   const standalone = isStandalone();
   const doneNames = view.doneToday.map((d) => DAY_TITLE[d]).join(" dan ");
 
+  const hello = homeHello(now, view.last ? new Date(view.last.startedAt) : null);
+  const mood = resting ? "rest" : settled ? "idle" : hello.away ? "sleepy" : "wave";
+
   let bubble: string;
   if (resting) {
     bubble = selected
       ? `Hari ini kamu sudah ${doneNames}. Istirahat lebih bagus, ${DAY_TITLE[day]} besok ya?`
       : `${doneNames} hari ini sudah beres! Sekarang istirahat, otot tumbuh waktu pemulihan. Besok ${DAY_TITLE[suggested]} ya.`;
   } else {
-    bubble = day === view.rec.dayType ? `${greeting(now)}! ${view.rec.reason} ${DAY_TITLE[day]} yuk?` : `Oke, ${DAY_TITLE[day]}. Gas!`;
+    bubble = day === view.rec.dayType ? `${hello.text} ${view.rec.reason} ${DAY_TITLE[day]} yuk?` : lineFor(`home-${day}-${now.getTime()}`, "pickDay", { day: DAY_TITLE[day] });
   }
   const startDay = () => (resting ? setConfirmAgain(true) : go(`preview/${day}`));
 
@@ -108,10 +121,16 @@ export function Home() {
         </button>
       )}
 
-      <div className="col" style={{ alignItems: "center", gap: 6 }}>
-        <div className="bubble">{bubble}</div>
-        <Buddy mood={resting ? "rest" : "wave"} size={180} label={resting ? "Buddy istirahat" : "Buddy melambai"} />
-      </div>
+      <BuddySays
+        layout="stack"
+        line={bubble}
+        mood={mood}
+        size={180}
+        label={resting ? "Buddy istirahat" : "Buddy menyapa"}
+        react={selected ? "boing" : undefined}
+        reactKey={selected ?? undefined}
+        onPlay={() => setSettled(true)}
+      />
 
       <div className="h2">{resting ? "Latihan berikutnya" : "Mau latihan apa hari ini?"}</div>
       <div className="daygrid" style={{ marginTop: 6 }}>

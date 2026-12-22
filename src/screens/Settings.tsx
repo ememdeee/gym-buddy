@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import { useAppData } from "../app/useData";
 import { daysAgo, longDate } from "../app/format";
+import { Buddy } from "../components/Buddy";
+import { SaysText, useChatter } from "../mascot/BuddySays";
+import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { Sheet, Switch, Toast } from "../components/ui";
 import { saveSettings } from "../db/db";
@@ -25,6 +28,10 @@ export function SettingsScreen() {
   const [deleteText, setDeleteText] = useState("");
   const [checking, setChecking] = useState(false);
 
+  const [opened] = useState(() => Date.now());
+  const [backups, setBackups] = useState(0);
+  const { text: buddyText, play } = useChatter(backups ? lineFor(`backup-${opened}-${backups}`, "backupDone") : lineFor(`settings-${opened}`, "settings"));
+
   if (!data) return <div className="screen" />;
   const st = data.settings;
   const set = (patch: Partial<Settings>) => void saveSettings(patch);
@@ -34,6 +41,7 @@ export function SettingsScreen() {
     const res = await shareOrDownload(backupFileName(), text);
     if (res !== "cancelled") {
       await markBackedUp();
+      setBackups((n) => n + 1);
       setMsg(res === "shared" ? "Backup dibuat. Pastikan disimpan ke Files atau iCloud Drive." : "File backup sudah diunduh.");
     }
   };
@@ -66,7 +74,13 @@ export function SettingsScreen() {
 
   return (
     <main className="screen">
-      <div className="title">Pengaturan</div>
+      <div className="between">
+        <div className="grow col" style={{ gap: 4 }}>
+          <div className="title">Pengaturan</div>
+          <SaysText text={buddyText} />
+        </div>
+        <Buddy mood={checking ? "thinking" : backups ? "proud" : "idle"} size={72} react={backups ? "boing" : undefined} reactKey={backups || undefined} onPlay={play} />
+      </div>
       {msg && <Toast text={msg} onClose={() => setMsg(null)} />}
 
       <section className="card">

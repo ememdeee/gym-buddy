@@ -29,7 +29,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; }
 button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 h1, h2, h3, p { margin: 0; }
 
-.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
+.app { overflow-x: clip; min-height: 100dvh; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
 .screen { flex: 1; padding: calc(var(--safe-top) + 18px) 20px calc(var(--safe-bottom) + 110px); display: flex; flex-direction: column; gap: 16px; }
 .screen.session { padding-bottom: calc(var(--safe-bottom) + 20px); }
 
@@ -87,7 +87,6 @@ h1, h2, h3, p { margin: 0; }
 /* Speech bubble */
 .bubble { position: relative; background: var(--card); border-radius: 24px; padding: 14px 20px; max-width: 320px; box-shadow: 0 6px 20px rgba(30, 30, 34, 0.08); text-align: center; font-size: 18px; font-weight: 800; color: var(--strong); line-height: 1.3; }
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 18px; height: 18px; margin-left: -9px; background: var(--card); transform: rotate(45deg); border-radius: 3px; }
-.bubble.side::after { left: -4px; top: 50%; bottom: auto; margin: -9px 0 0 0; }
 
 /* Week strip */
 .week { display: flex; justify-content: space-between; gap: 6px; }
@@ -164,21 +163,9 @@ textarea.field { min-height: 80px; resize: vertical; }
 .alert { animation: pulse 0.9s ease-in-out 3; }
 @keyframes pulse { 50% { transform: scale(1.04); } }
 
-/* Buddy */
-.buddy-body { transform-origin: 50% 95%; animation: breathe 1.8s ease-in-out infinite alternate; }
-.buddy-arm { transform-origin: 100px 72px; animation: wave 0.6s ease-in-out infinite alternate; }
-.buddy-spark { transform-origin: 116px 22px; animation: twinkle 1.1s ease-in-out infinite alternate; }
-.buddy-pumpL { transform-origin: 20px 52px; animation: pumpL 0.5s ease-in-out infinite alternate; }
-.buddy-pumpR { transform-origin: 100px 52px; animation: pumpR 0.5s ease-in-out infinite alternate; }
-.buddy-hop { animation: hop 0.5s ease-in-out infinite alternate; }
-@keyframes breathe { from { transform: scale(1, 1); } to { transform: scale(1.03, 0.97); } }
-@keyframes wave { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
-@keyframes twinkle { from { opacity: 0.35; transform: scale(0.8); } to { opacity: 1; transform: scale(1.1); } }
-@keyframes pumpL { from { transform: rotate(10deg); } to { transform: rotate(-12deg); } }
-@keyframes pumpR { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
-@keyframes hop { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+/* Buddy: see src/mascot/buddy.css */
 @media (prefers-reduced-motion: reduce) {
-  .buddy-body, .buddy-arm, .buddy-spark, .buddy-pumpL, .buddy-pumpR, .buddy-hop, .alert { animation: none; }
+  .alert { animation: none; }
 }
 
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
