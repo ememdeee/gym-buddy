@@ -48,12 +48,15 @@ Mochi abu-abu, viewBox 0 0 124 110. Badan gradasi radial #FAFAFB → #D6D6DC →
 **Aturan kalimat:** paling panjang 58 huruf, harus benar menurut data, tidak memberi saran latihan (itu tugas coach), tidak bercanda soal nyeri. Satu kalimat baru muncul lagi setelah semua kalimat di situasi itu terpakai (diingat di localStorage `gym-buddy:lines`). Tinggi balon tetap, jadi tombol tidak bergeser.
 
 ## Layar (screens/)
-- Home.dc.html — Buddy besar + balon chat, 3 tombol Push/Pull/Leg (rekomendasi gelap + badge kuning), tombol Mulai, strip Minggu ini, tab bar Home/Riwayat/Pengaturan.
+- Home.dc.html — Buddy besar + balon chat, 3 tombol Push/Pull/Leg (rekomendasi gelap + badge kuning), tombol Mulai, pemberitahuan (pasang app, review, backup) di bawah tombol Mulai supaya tombol tidak terdorong, strip Minggu ini, tab bar Home/Riwayat/Pengaturan. Pertama kali dibuka: sheet perkenalan 3 langkah.
 - S1Pratinjau — ketuk hari di Home langsung ke sini (tidak ada layar Pilih Hari terpisah). Ringkasan set/durasi, toggle Waktu mepet, daftar latihan dengan tanda naik/tetap, Mulai Latihan.
-- S2Intro — progress sesi, gambar posisi atas/bawah (sketsa, nanti diganti media latihan), Ganti, beban rekomendasi dengan stepper dan alasan, tips + kesalahan, kotak keamanan latihan sendiri.
+- S2Intro — kartu pertama: nama, set × rep, beban dengan stepper, alasan, pemanasan. Lalu Nanti dulu / Ganti / Lewati, gerakan, keamanan latihan sendiri. Cara dan kesalahan umum dilipat, terbuka sendiri untuk latihan baru.
 - S3SetBerjalan — cincin stopwatch, Buddy cheer, beban + target rep, Sakit/nyeri, Selesai.
-- S4CatatSet — bottom sheet: stepper rep (terisi sesi lalu), sisa rep 0 / 1–2 / 3+, Simpan & Istirahat (wajib), Sakit/nyeri.
-- S5Istirahat — countdown, −15/+15/Lewati, set berikutnya, saran coach, Buddy minum.
-- S6Ringkasan — konfeti, durasi/volume/set, rekor baru, beban naik untuk sesi depan, catatan opsional, Selesai.
+- S4CatatSet — bottom sheet: stepper rep (terisi sesi lalu), sisa rep 0 / 1–2 / 3+, Simpan & Istirahat (wajib), Belum selesai (kembali ke set), Sakit/nyeri.
+- S5Istirahat — countdown (mengecil kalau ada saran), saran coach, set tadi dengan tombol Ubah, set berikutnya dan hasil sesi lalu, −15/+15/Lewati tetap di bawah, Buddy minum.
+- S6Ringkasan — konfeti, durasi/volume/set, rekor baru, rencana sesi depan untuk semua latihan (naik, turun, tetap) dengan alasannya, catatan opsional, Selesai tetap di bawah.
+- Daftar latihan — ketuk "Latihan 1 dari 8" di atas. Ketuk latihan yang menunggu atau dilewati untuk mengerjakannya sekarang; latihan yang ditinggal menunggu sesudahnya dengan set yang sudah dicatat.
 
-Belum didesain (ikuti gaya yang sama saat coding): transisi antar latihan, pemanasan, onboarding, riwayat, pengaturan, review mingguan.
+**Aturan ukuran:** target ketuk minimal 44px, tombol utama selalu terlihat tanpa scroll, teks minimal kontras AA.
+
+Belum didesain (ikuti gaya yang sama saat coding): transisi antar latihan, pemanasan, riwayat, pengaturan, review mingguan.

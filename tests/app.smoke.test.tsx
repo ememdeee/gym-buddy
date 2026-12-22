@@ -27,6 +27,9 @@ describe("app smoke test", () => {
     window.location.hash = "";
     render(<App />);
     await screen.findByText(/Mau latihan apa hari ini/);
+    // The introduction shows once
+    await click(/Oke, siap/);
+    expect(screen.queryByRole("button", { name: /Oke, siap/ })).toBeNull();
     // First time: coach recommends Pull. Pick Leg.
     expect(screen.getByText("Saran Coach")).toBeTruthy();
     await click(/^Leg/);
@@ -53,6 +56,11 @@ describe("app smoke test", () => {
     expect(log.weightKg).toBe(60);
     expect(log.reps).toBe(6);
     expect(log.rir).toBe("1-2");
+    // Wrong reps? Fix them from the rest screen, still one log
+    await click(/Ubah set tadi/);
+    await click(/Tambah rep/);
+    await click(/Simpan perubahan/);
+    await waitFor(async () => expect((await db.setLogs.toArray()).map((l) => l.reps)).toEqual([7]));
     await click(/^Lewati$/);
     await screen.findByText(/Set 2 dari 3/);
     // "Akhiri" asks first and offers to keep going
@@ -60,6 +68,17 @@ describe("app smoke test", () => {
     await screen.findByText(/Yakin mau selesai sekarang/);
     await click(/Lanjut latihan/);
     expect(screen.queryByText(/Yakin mau selesai sekarang/)).toBeNull();
+    // Do another exercise first, close the app, and come back to it
+    await click(/Latihan 1 dari 6/);
+    await click(/Leg Press/);
+    await screen.findByText("Leg Press", { selector: ".title" });
+    await waitFor(async () => expect((await db.sessions.toArray())[0].plan[0].exerciseId).toBe("leg-press"));
+    cleanup();
+    window.location.hash = "";
+    render(<App />);
+    await screen.findByText("Leg Press", { selector: ".title" });
+    await click(/Latihan 1 dari 6/);
+    await screen.findByText(/1 dari 3 set · 7 rep/);
   });
 
   it("after training today, Home says rest and asks before a second session", async () => {
