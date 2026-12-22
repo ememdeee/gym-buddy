@@ -52,8 +52,37 @@ describe("session engine", () => {
     s = E.finishWorkSet(E.startSet(s, 0));
     const r = E.saveWorkSet(s, 4, "0", 10_000);
     expect(r.session.currentStep.suggestion?.weightKg).toBe(55); // -10% rounded to the 5 kg step
-    const applied = E.applySuggestion(r.session);
+    const applied = E.applySuggestion(r.session, 10_000);
     expect(E.currentItem(applied).currentKg).toBe(55);
+  });
+
+  it("a drop after a strong set offers extra rest in one tap", () => {
+    let s = E.setWeight(E.finishWarmup(newSession()), 60);
+    s = E.saveWorkSet(E.finishWorkSet(E.startSet(s, 0), 30_000), 10, "0", 35_000).session;
+    s = E.saveWorkSet(E.finishWorkSet(E.startSet(E.endRest(s, 90_000, false), 90_000), 120_000), 4, "0", 125_000).session;
+    expect(s.currentStep.suggestion?.addRestSec).toBe(60);
+    expect(s.currentStep.suggestion?.text).toContain("60 dtk");
+    const ends = s.currentStep.restEndsAt!;
+    const applied = E.applySuggestion(s, 130_000);
+    expect(applied.currentStep.restEndsAt).toBe(ends + 60_000);
+    expect(E.currentItem(applied).currentKg).toBe(60);
+    expect(applied.currentStep.suggestion).toBeUndefined();
+  });
+
+  it("skipSet moves on without a log, and past the last set to the next exercise", () => {
+    let s = E.setWeight(E.finishWarmup(newSession()), 60);
+    for (const n of [2, 3]) {
+      s = E.skipSet(s, 0).session;
+      expect(s.currentStep).toMatchObject({ setNo: n, phase: "ready", itemIdx: 0 });
+    }
+    expect(E.skipSet(s, 0).session.currentStep).toMatchObject({ itemIdx: 1, setNo: 1, phase: "intro" });
+  });
+
+  it("the rep target does not move when a weight is typed", () => {
+    const s = E.setWeight(E.finishWarmup(newSession()), 10);
+    const r = E.saveWorkSet(E.startSet(s, 0), 8, "1-2", 1);
+    expect(r.log.targetRepMax).toBe(E.currentItem(s).repMax);
+    expect(E.currentItem(s).repMax).toBe(10);
   });
 
   it("pain on set 2: logs it, stops the exercise and swaps to the alternative", () => {

@@ -1,10 +1,10 @@
 import { EXERCISES } from "../data/exercises";
 import type { Session, SessionSummary, SetLog } from "../db/types";
-import { e1rm } from "./progression";
+import { belowBar, e1rm } from "./progression";
 import type { StateMap } from "./plan";
 
 export function buildSummary(session: Session, sessionLogs: SetLog[], before: StateMap, after: StateMap, endedAt: Date): SessionSummary {
-  const work = sessionLogs.filter((l) => !l.isWarmup);
+  const work = sessionLogs.filter((l) => !l.isWarmup && (l.reps > 0 || l.pain));
   const volumeKg = work.reduce((v, l) => v + l.weightKg * l.reps * (EXERCISES[l.exerciseId]?.weightMode === "perHand" ? 2 : 1), 0);
   const setsPlanned = session.plan.reduce((n, it) => n + it.sets, 0);
 
@@ -18,7 +18,7 @@ export function buildSummary(session: Session, sessionLogs: SetLog[], before: St
     if (!ex.assisted && prev && prev.bestE1rmKg > 0) {
       let best: SetLog | null = null;
       for (const l of work) {
-        if (l.exerciseId !== id || l.pain || l.reps <= 0) continue;
+        if (l.exerciseId !== id || l.pain || l.reps <= 0 || belowBar(l.weightKg, ex)) continue;
         if (!best || e1rm(l.weightKg, l.reps) > e1rm(best.weightKg, best.reps)) best = l;
       }
       if (best && e1rm(best.weightKg, best.reps) > prev.bestE1rmKg + 0.01) {

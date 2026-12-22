@@ -38,6 +38,8 @@ export interface PlanItem {
   trend: "up" | "same" | "down" | "new";
   /** How many of `sets` are bonus sets from the coach (plan 8.5). */
   bonusSets?: number;
+  /** Work sets done today, for the coach's advice between sets. */
+  doneSets?: { weightKg: number; reps: number; rir: Rir | null; restSec: number | null; endedAt: number }[];
   skipped?: boolean;
   painStopped?: boolean;
 }
@@ -45,6 +47,8 @@ export interface PlanItem {
 export interface Suggestion {
   weightKg: number;
   text: string;
+  /** Set = offer more rest instead of another weight. */
+  addRestSec?: number;
 }
 
 export interface Cursor {

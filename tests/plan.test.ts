@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlan, estimateMinutes } from "../src/coach/plan";
+import { buildPlan, estimateMinutes, makePlanItem, repHint, warmupsFor, weightHint } from "../src/coach/plan";
 import { computeState } from "../src/coach/progression";
 import { getExercise } from "../src/data/exercises";
 
@@ -40,5 +40,32 @@ describe("buildPlan", () => {
     const plan = buildPlan("pull", "normal", { ...settings, exerciseSwaps: { "chest-supported-row": "one-arm-dumbbell-row" } }, {}, now);
     expect(plan[0].exerciseId).toBe("one-arm-dumbbell-row");
     expect(plan[0].alternatives).toEqual(["chest-supported-row"]);
+  });
+});
+
+describe("labels and rep hints", () => {
+  const bench = getExercise("barbell-bench-press");
+
+  it("says what to enter for a barbell and never rewrites a below-bar number", () => {
+    expect(weightHint(null, bench)).toContain("bar (20 kg)");
+    expect(weightHint(40, bench)).toContain("pelat 10 kg di tiap sisi");
+    expect(weightHint(12.5, bench)).toContain("lebih ringan dari bar");
+    expect(weightHint(12.5, getExercise("hammer-curl"))).toBeNull();
+    expect(warmupsFor([[0.5, 8]], 12.5, bench)).toEqual([]);
+  });
+
+  it("prefill converts the reps when the weight changed", () => {
+    const st = computeState([{ sessionId: "a", date: now.toISOString(), sets: [{ setIndex: 1, weightKg: 50, reps: 9, rir: "1-2", pain: false, targetRepMin: 6, targetRepMax: 10 }] }], bench);
+    const it0 = makePlanItem("barbell-bench-press", { routineExerciseId: "barbell-bench-press", alternatives: [], sets: 3, repMin: 6, repMax: 10, restSec: 150 }, { "barbell-bench-press": st }, now);
+    expect(repHint(st, it0, 1)).toMatchObject({ reps: 9, goal: expect.stringContaining("Coba 10") });
+    expect(repHint(st, { ...it0, currentKg: 55 }, 1).reps).toBe(5);
+    expect(repHint(st, { ...it0, currentKg: 15 }, 1).reps).toBe(6); // nonsense estimate -> bottom of the range
+    expect(repHint(null, { ...it0, doneSets: [{ weightKg: 50, reps: 8, rir: "0", restSec: null, endedAt: 0 }] }, 2).reps).toBe(8);
+  });
+
+  it("a big jump lowers the shown bottom of the range", () => {
+    const st = computeState([{ sessionId: "a", date: now.toISOString(), sets: [1, 2].map((i) => ({ setIndex: i, weightKg: 9, reps: 20, rir: "0" as const, pain: false, targetRepMin: 12, targetRepMax: 20 })) }], getExercise("dumbbell-lateral-raise"));
+    const p = buildPlan("push", "normal", settings, { "dumbbell-lateral-raise": st }, now)[3];
+    expect([p.currentKg, p.repMin, p.repMax]).toEqual([11.5, 9, 20]);
   });
 });
