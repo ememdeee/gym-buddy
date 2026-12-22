@@ -346,7 +346,7 @@ const EYES = [46.2, 73.8];
 function Bead({ x, rx, ry }: { x: number; rx: number; ry: number }) {
   return (
     <>
-      <ellipse cx={x} cy="60.5" rx={rx} ry={ry} fill="#0E0B0D" />
+      <ellipse cx={x} cy="60.5" rx={rx} ry={ry} fill="#26252A" />
       <ellipse cx={x} cy={60.5 + ry * 0.45} rx={rx * 0.62} ry={ry * 0.36} fill="#4A434C" opacity=".55" />
       <ellipse cx={x - rx * 0.3} cy={60.5 - ry * 0.42} rx={rx * 0.27} ry={ry * 0.24} fill="#FFFFFF" />
       <circle cx={x + rx * 0.34} cy={60.5 + ry * 0.34} r={rx * 0.13} fill="#FFFFFF" opacity=".6" />

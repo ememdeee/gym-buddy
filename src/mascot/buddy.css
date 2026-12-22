@@ -42,7 +42,7 @@
 .loop-doze .b-loop { animation: b-doze 5.6s ease-in-out infinite; }
 .loop-tilt .b-loop { animation: b-tilt 4.4s ease-in-out infinite; }
 .loop-puff .b-loop { animation: b-puff 2.2s ease-in-out infinite; }
-.b-ground { position: absolute; left: 8%; right: 11%; top: 81%; height: 20%; background: radial-gradient(closest-side, rgba(60, 52, 66, 0.42), rgba(60, 52, 66, 0.2) 55%, transparent); pointer-events: none; }
+.b-ground { position: absolute; left: 8%; right: 11%; top: 81%; height: 20%; background: radial-gradient(closest-side, rgba(56, 55, 60, 0.21), rgba(56, 55, 60, 0.1) 55%, transparent); pointer-events: none; }
 
 .part.armR.wave.on { animation: b-wave 1.5s ease-in-out infinite; }
 .part.armL.pump.on { animation: b-pumpL 0.475s ease-in-out infinite alternate; }
