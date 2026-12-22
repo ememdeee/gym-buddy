@@ -81,6 +81,27 @@ describe("app smoke test", () => {
     expect(screen.queryByText(/Yakin mau latihan lagi hari ini/)).toBeNull();
   });
 
+  it("old session data: Pull after a first Push, and the muscle sheet opens", async () => {
+    await db.sessions.clear();
+    await db.setLogs.clear();
+    const start = new Date(Date.now() - 26 * 3_600_000).toISOString();
+    await db.sessions.put({
+      id: "old", dayType: "push", recommendedDayType: "pull", routineVersion: 4, status: "completed", mode: "normal",
+      startedAt: start, endedAt: start, plan: [], currentStep: { itemIdx: 0, setNo: 1, warmupIdx: 0, phase: "summary" },
+    });
+    await db.setLogs.put({
+      id: "l", sessionId: "old", exerciseId: "cable-fly", setIndex: 1, isWarmup: false, recommendedWeightKg: null, weightKg: 10,
+      targetRepMin: 12, targetRepMax: 15, reps: 12, rir: "1-2", pain: false, workStartedAt: start, workEndedAt: start, restPlannedSec: 60,
+    });
+    window.location.hash = "";
+    render(<App />);
+    await screen.findByText(/Upper back prioritasmu/);
+    await screen.findByRole("button", { name: /Mulai Pull Day/ });
+    await click(/Lihat kondisi otot/);
+    await screen.findByText("Kondisi otot");
+    expect(screen.getByText("1/10")).toBeTruthy();
+  });
+
   it("opens history and settings", async () => {
     window.location.hash = "#/history";
     render(<App />);

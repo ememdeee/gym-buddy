@@ -449,6 +449,8 @@ Patokan umum hipertrofi: **sekitar 10 set atau lebih per otot per minggu**. Hitu
 | Trisep | 5 → 5 (+ bantuan dari bench dan incline) | ±8 | ±16 ✅ |
 | Bahu samping | 3 → **4** | 4 | 8 |
 
+Tabel ini hanya menghitung otot utama. App juga menghitung otot pembantu setengah set (8.5), jadi angka di layar Kondisi otot bisa sedikit lebih tinggi.
+
 Kesimpulan jujur: **PPL paling pas kalau kamu latihan 4–6x seminggu.** Kalau cuma 3x seminggu, upper back tetap aman, tapi beberapa otot berada di sekitar 7–9 set. Karena kamu tidak mau menetapkan frekuensi di depan, app menyelesaikannya secara **adaptif** (bagian 8.5): app membaca frekuensimu yang sebenarnya, menambah **set bonus** untuk otot yang kurang, dan review mingguan memberi tahu kalau satu sesi tambahan akan membantu.
 
 ### 7.4 Waktu istirahat
@@ -499,52 +501,60 @@ Semua resep memakai rentang repetisi hipertrofi (6–20 rep), dikerjakan sampai 
 - **Tidak ada target frekuensi.** Kamu latihan sesering yang kamu bisa; coach yang menyesuaikan dari data minggu ini.
 - **Fokus utama: upper back.** Karena itu urutan rotasinya **Pull → Push → Legs**, dan Pull selalu jadi hari pertama setiap kali rotasi mulai dari awal.
 - **Absen lama = mulai dari awal.** Kalau kamu tidak latihan 7 hari atau lebih, rotasi diulang dari Pull (upper back), sesuai yang kamu mau.
-- **Tidak boleh ada hari yang terlewat terus.** Kalau satu jenis hari belum dilatih dalam 7 hari terakhir, coach mendahulukannya, supaya kaki tidak ketinggalan kalau kamu sering pilih manual.
-- **Otot harus pulih dulu.** Jenis hari yang baru dilatih kurang dari 48 jam lalu tidak direkomendasikan.
+- **Tidak boleh ada hari yang terlewat terus.** Makin lama satu jenis hari tidak dilatih, makin tinggi skornya, supaya kaki tidak ketinggalan kalau kamu sering pilih manual.
+- **Yang dilihat otot, bukan nama hari.** Set yang benar-benar dikerjakan dihitung per otot. Latihan yang dilewati, sesi setengah jalan, dan face pull di Push semuanya dihitung apa adanya.
+- **Otot harus pulih dulu.** Lama pulih tergantung jumlah set, sisa rep, dan besar otot, bukan 48 jam rata.
+- **Istirahat juga saran.** Kalau semua otot utama belum pulih, atau sudah 6 hari latihan berturut-turut, coach menyarankan istirahat.
 
 ### 8.2 Algoritma
 
+Kode: `src/coach/recommendDay.ts` (keputusan) dan `src/coach/volume.ts` (hitungan otot).
+
 ```
-URUTAN        = ["pull", "push", "legs"]     // settings.dayPriority
-RESET_HARI    = 7                            // settings.resetGapDays
-MIN_PULIH_JAM = 48
+set(otot)    = set kerja yang selesai: 1 untuk otot utama, 0,5 untuk otot pembantu
+               (pemanasan dan set yang dihentikan karena nyeri tidak dihitung)
+cakupan(sesi) = bagian dari resep hari itu yang benar-benar dikerjakan, per otot
+jam pulih    = maks × (1 − e^(−beban / 7,5))
+               maks 72 jam otot besar, 60 jam otot kecil
+               beban = set × 1,25 (sisa 0 rep) · × 1 (sisa 1–2) · × 0,75 (sisa 3+)
+               contoh otot besar: 2 set = 17 jam, 8 set = 47 jam, 14 set = 61 jam
+               dilatih lagi sebelum pulih: setengah sisa jamnya ditambahkan
 
-sesiValid = sesi "completed", atau "abandoned" dengan ≥ 50% set dikerjakan
+Langkah 1 — Hari mana yang paling dibutuhkan?
+  belum ada sesi valid            → Pull
+  sesi valid terakhir ≥ 7 hari lalu → Pull lagi dari awal
+    (kecuali jeda sebelumnya juga ≥ 7 hari dan sekarang < 14 hari: itu ritmemu,
+     bukan absen; tanpa ini orang yang latihan seminggu sekali dapat Pull terus)
+  selain itu, skor tertinggi:
+    skor = hari sejak terakhir dilatih / 7     (sesi dihitung kalau cakupan ≥ 35%;
+                                                belum pernah = 28 hari)
+         + bagian set hari itu yang masih kurang dari target minggu ini (0–1)
+         + prioritas (Pull 0,25 · Push 0,15 · Legs 0)
 
-Langkah 1 — Mulai dari awal?
-  kalau belum ada sesiValid, atau sesiValid terakhir ≥ RESET_HARI hari lalu:
-      rekomendasi = "pull"
-      alasan      = "Kita mulai lagi dari upper back"
-      selesai (langkah 3 tetap dicek)
+Langkah 2 — Sudah pulih?
+  siap = otot utama hari itu sisa ≤ 8 jam, dan rata-rata otot lainnya cukup segar
+  kalau pilihan belum siap → hari siap dengan skor tertinggi
+  kalau tidak ada yang siap → istirahat, sambil menyebut hari yang paling siap
 
-Langkah 2 — Lanjut rotasi
-  kandidat = jenis berikutnya di URUTAN setelah sesiValid terakhir
-             (pull → push → legs → pull → ...)
-
-  Penyeimbang 7 hari:
-  kalau ada jenis X yang tidak ada di sesiValid 7 hari terakhir,
-  dan kandidat SUDAH ada di 7 hari terakhir:
-      kandidat = X   (kalau lebih dari satu, ambil yang paling awal di URUTAN)
-
-Langkah 3 — Cek pemulihan
-  kalau kandidat dilatih < MIN_PULIH_JAM jam lalu:
-      ambil jenis berikutnya di URUTAN yang sudah ≥ MIN_PULIH_JAM jam
-      kalau tidak ada sama sekali: ambil yang istirahatnya paling lama
+Langkah 3 — Sudah 6 hari berturut-turut?  → istirahat
 ```
 
-Semua angka (7 hari, 48 jam, urutan) disimpan sebagai pengaturan, jadi gampang disetel ulang nanti tanpa mengubah kode lain. Rumus ini wajib punya unit test untuk semua skenario di bawah.
+Kalau volume tiap hari sama, skor ini menghasilkan rotasi Pull → Push → Legs biasa. Jadi rotasi tetap jadi default waktu data masih sedikit.
 
 ### 8.3 Contoh skenario
 
 | Skenario | Riwayat | Rekomendasi | Alasan yang ditampilkan |
 |---|---|---|---|
 | Pertama kali pakai | belum ada | **Pull** | "Kita mulai dari upper back" |
+| **Baru sekali, dan itu Push** | Push kemarin | **Pull** (dulu: Legs) | "Upper back prioritasmu, dan belum dilatih minggu ini" |
 | Minggu normal | Pull Senin, Push Rabu, hari ini Jumat | **Legs** | "Giliran kaki" |
 | Lanjut ke putaran 2 | Pull Senin, Push Selasa, Legs Kamis, hari ini Sabtu | **Pull** | "Putaran baru, upper back lagi" |
 | Absen seminggu | sesi terakhir Legs 12 hari lalu | **Pull** | "Udah 12 hari nih, kita mulai lagi dari upper back" |
-| Kamu pilih manual | Pull Senin, Push Rabu, Pull lagi Jumat (pilihanmu), hari ini Sabtu | **Legs** | "Kaki belum dilatih minggu ini" (penyeimbang) |
-| Semua belum pulih | Push Minggu 18:00, Legs Senin 07:00, Pull Senin 19:00; buka app Selasa 07:00 | **Push** | "Semua otot masih pemulihan. Kalau mau latihan, Push paling siap, atau istirahat dulu juga oke." |
-| Latihan 2x sehari | Pull pagi, buka app sore | **Push** | "Pull tadi pagi, sekarang giliran Push" |
+| Kamu pilih manual | Pull Senin, Push Rabu, Pull lagi Jumat (pilihanmu), hari ini Sabtu | **Legs** | "Kaki belum dilatih minggu ini" |
+| Sesi setengah jalan | Push Senin, Pull Selasa berhenti setelah 3 set, hari ini Rabu | **Pull** | "Pull terakhir belum tuntas, kita lanjutkan" |
+| Semua belum pulih | Push Minggu 18:00, Legs Senin 07:00, Pull Senin 19:00; buka app Selasa 07:00 | **Istirahat** (paling siap: Push) | "Semua otot masih pemulihan. Kalau mau latihan, Push paling siap, atau istirahat dulu juga oke." |
+| Latihan 2x sehari | Pull pagi, buka app sore | **Push** | "Pull tadi, sekarang giliran Push" |
+| 6 hari berturut-turut | latihan tiap hari Senin–Sabtu, hari ini Minggu | **Istirahat** | "Kamu sudah latihan 6 hari berturut-turut..." |
 
 Dengan aturan ini, kalau kamu latihan 4–6x seminggu, **Pull otomatis kebagian 2x**, jadi upper back dapat volume paling banyak.
 
@@ -554,32 +564,30 @@ Dengan aturan ini, kalau kamu latihan 4–6x seminggu, **Pull otomatis kebagian 
 - Di Home ada strip **"Minggu ini"**: Pull ✓ · Push ✓ · Legs – supaya kamu lihat sendiri posisinya.
 - Dua pilihan lain tetap bisa dipilih bebas, dengan info "terakhir: 2 hari lalu".
 - Kalau kamu pilih yang bukan rekomendasi, tidak ada omelan; coach cuma bilang "Oke, gas!".
+- Tombol **"Lihat kondisi otot"** di kartu Minggu ini: tiap otot siap atau pulih berapa lama lagi, dan set 7 hari terakhir dibanding target.
 
 ### 8.5 Volume adaptif dan set bonus (jawaban untuk "frekuensi tidak ditetapkan")
 
-App tidak bertanya "berapa hari seminggu" sebagai syarat. Frekuensi dibaca dari data:
+App tidak bertanya "berapa hari seminggu" sebagai syarat. Semuanya dibaca dari data (`bonusSets` di `src/coach/volume.ts`):
 
 ```
-frekuensi   = jumlah sesiValid 14 hari terakhir / 2        (sesi per minggu)
-              (2 minggu pertama, belum ada data: pakai jawaban opsional di profil,
-               kalau dilewati dianggap 4)
-
-volume(otot) = jumlah set kerja 7 hari terakhir
-               × 1   untuk otot utama latihan itu
-               × 0,5 untuk otot pembantu (misalnya trisep di bench press)
-
+frekuensi    = jumlah sesi valid 14 hari terakhir / 2
+rata2(otot)  = set 14 hari terakhir / 2          (set asli, bukan perkiraan resep)
 target(otot) = 10 set per minggu, upper back 14
+               (bahu depan, lengan bawah, punggung bawah tanpa target: sudah ikut
+                kerja di press, curl, dan squat)
 ```
 
-**Set bonus** (hanya kalau frekuensi < 5 sesi per minggu):
-- Saat sesi dimulai, app memperkirakan volume mingguan tiap otot hari itu = volume per putaran × (frekuensi ÷ 3).
-- Untuk otot yang perkiraannya di bawah target, latihan isolasi untuk otot itu dapat **+1 set** (contoh: Lateral Raise 4 → 5, Hammer Curl 2 → 3).
-- Batas: maksimal +1 set per latihan dan **+4 set per sesi** (sekitar +8 menit). Tidak ada set bonus di mode waktu mepet atau minggu deload.
-- Di layar Pratinjau Sesi terlihat: "Set bonus +1 di Lateral Raise (bahu samping kurang minggu ini)". Kamu bisa matikan per sesi.
+**Set bonus:**
+- Untuk otot yang rata-ratanya kurang minimal 1 set dari target, latihan isolasinya dapat **+1 set** (contoh: Lateral Raise 4 → 5). Yang paling kurang didahulukan.
+- Batas: maksimal +1 set per latihan dan **+4 set per sesi**.
+- Tidak ada bonus kalau: data belum 2 minggu, frekuensi ≥ 5 sesi per minggu, baru kembali setelah absen 7+ hari, ototnya belum pulih, atau mode waktu mepet.
+- **Berubah dari rencana awal:** 2 minggu pertama tidak lagi dianggap 4 sesi per minggu. Menambah set tanpa data cuma bikin pegal.
+- Di layar Pratinjau Sesi terlihat kartu "Set bonus +N" dengan otot yang kurang, dan bisa dimatikan per sesi.
 
 **Review mingguan** (bagian 11.13) memberi tahu otot mana yang di bawah target dan, kalau perlu, menyarankan "minggu ini coba tambah satu sesi Push".
 
-**💡 Catatan:** kalau ternyata kamu konsisten cuma 3x seminggu selama berbulan-bulan, program **Full Body 3 hari** sebenarnya lebih efisien daripada PPL. Itu bisa jadi mode tambahan setelah versi 1, tanpa mengubah data.
+**💡 Catatan:** kalau ternyata kamu konsisten cuma 3x seminggu selama berbulan-bulan, program **Full Body 3 hari** sebenarnya lebih efisien daripada PPL. Itu bisa jadi mode tambahan setelah versi 1, tanpa mengubah data. App baru menyebut ini (di layar Kondisi otot) setelah 6 minggu data yang rutin dengan rata-rata 3x seminggu atau kurang (`fullBodyFit`).
 
 ---
 
@@ -665,6 +673,8 @@ Coach juga bereaksi setelah tiap set, bukan cuma antar sesi:
 - Langkah onboarding "isi beban awal" **dihapus**.
 
 ### 9.6 Deload (minggu ringan)
+
+> **Status: belum dibuat.** Paling cepat baru berguna setelah 6 minggu latihan, dan menyentuh aturan beban (9.2) serta saran di tengah sesi (9.3), jadi dikerjakan terpisah.
 
 Otot dan sendi butuh minggu ringan sesekali supaya progres tidak mandek.
 
