@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db, DEFAULT_SETTINGS, getSettings, saveSettings, SCHEMA_VERSION } from "./db";
-import type { Session, SetLog, Settings } from "./types";
+import type { BodyCheckin, Session, SetLog, Settings } from "./types";
 
 export const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
 
@@ -42,6 +42,17 @@ const sessionSchema = z
   })
   .passthrough();
 
+/** An odd answer is dropped, it never blocks restoring the training data. */
+const checkinSchema = z
+  .object({
+    id: z.string(),
+    date: z.string(),
+    bodyweightKg: z.number().positive().nullable().optional().catch(null),
+    sleep: z.enum(["<6", "6-7", "7-8", "8+"]).nullable().optional().catch(null),
+    protein: z.enum(["most", "some", "rarely"]).nullable().optional().catch(null),
+  })
+  .passthrough();
+
 const backupSchema = z.object({
   app: z.literal("gym-buddy"),
   schemaVersion: z.number().int().min(1),
@@ -52,7 +63,7 @@ const backupSchema = z.object({
     sessions: z.array(sessionSchema),
     setLogs: z.array(setLogSchema),
     exerciseStates: z.array(z.unknown()).optional(),
-    bodyCheckins: z.array(z.object({ id: z.string(), date: z.string() }).passthrough()).optional(),
+    bodyCheckins: z.array(checkinSchema).optional(),
   }),
 });
 
@@ -117,7 +128,7 @@ export function parseBackup(text: string): ParsedBackup {
 export async function applyBackup(backup: Backup, mode: "replace" | "merge"): Promise<void> {
   const sessions = backup.data.sessions as unknown as Session[];
   const setLogs = backup.data.setLogs as unknown as SetLog[];
-  const checkins = (backup.data.bodyCheckins ?? []) as { id: string; date: string }[];
+  const checkins = (backup.data.bodyCheckins ?? []) as BodyCheckin[];
   const importedSettings = (backup.data.settings ?? {}) as Partial<Settings>;
 
   await db.transaction("rw", db.sessions, db.setLogs, db.settings, db.bodyCheckins, async () => {

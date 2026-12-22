@@ -8,13 +8,15 @@ import { Preview } from "../screens/Preview";
 import { SessionScreen } from "../screens/Session";
 import { History } from "../screens/History";
 import { SessionDetail } from "../screens/SessionDetail";
+import { ExerciseProgress } from "../screens/ExerciseProgress";
+import { WeekReview } from "../screens/WeekReview";
 import { SettingsScreen } from "../screens/Settings";
 import type { DayType } from "../data/types";
 import { useAppUpdate } from "../platform/updates";
 
 export function App() {
   const route = useHashRoute();
-  const [top, id] = route;
+  const [top, id, sub] = route;
   const inSession = top === "session" || top === "preview";
 
   const active = useLiveQuery(async () => (await db.sessions.where("status").equals("in_progress").first()) ?? null, [], "loading" as const);
@@ -35,6 +37,9 @@ export function App() {
   let screen;
   if (top === "preview" && id) screen = <Preview day={id as DayType} />;
   else if (top === "session" && id) screen = <SessionScreen id={id} />;
+  else if (top === "history" && id === "exercises") screen = <History tab="exercises" />;
+  else if (top === "history" && id === "exercise" && sub) screen = <ExerciseProgress key={sub} id={sub} />;
+  else if (top === "history" && id === "week") screen = <WeekReview week={sub} />;
   else if (top === "history" && id) screen = <SessionDetail id={id} />;
   else if (top === "history") screen = <History />;
   else if (top === "settings") screen = <SettingsScreen />;
