@@ -400,7 +400,7 @@ Durasi normal sekitar **60–70 menit** termasuk pemanasan. Ada **mode waktu mep
 
 | # | Latihan | Set × Rep | Istirahat | Pengganti |
 |---|---|---|---|---|
-| 1 | Barbell Bench Press | 3 × 6–10 | 150 dtk | Dumbbell Bench Press |
+| 1 | Dumbbell Bench Press | 3 × 6–10 | 150 dtk | Barbell Bench Press |
 | 2 | Incline Dumbbell Press | 3 × 8–12 | 90 dtk | Incline Machine Press |
 | 3 | Seated Dumbbell Shoulder Press | 2 × 8–12 | 90 dtk | Machine Shoulder Press |
 | 4 | Dumbbell Lateral Raise | 4 × 12–20 | 60 dtk | Cable Lateral Raise |
@@ -1044,14 +1044,14 @@ Tidak ada. Rencana disetujui 21 Des 2026.
 ### 16.1 Daftar ID latihan (katalog v1)
 
 ```
-push:  barbell-bench-press, incline-dumbbell-press, seated-dumbbell-shoulder-press,
+push:  dumbbell-bench-press, incline-dumbbell-press, seated-dumbbell-shoulder-press,
        dumbbell-lateral-raise, cable-fly, triceps-rope-pushdown,
        overhead-cable-triceps-extension, face-pull
 pull:  chest-supported-row, lat-pulldown, wide-grip-seated-cable-row, reverse-pec-deck,
        face-pull, ez-bar-curl, hammer-curl
 legs:  barbell-back-squat, romanian-deadlift, leg-press, leg-curl, leg-extension,
        standing-calf-raise
-alt:   dumbbell-bench-press, incline-machine-press, machine-shoulder-press,
+alt:   barbell-bench-press, incline-machine-press, machine-shoulder-press,
        cable-lateral-raise, pec-deck, straight-bar-pushdown, dumbbell-overhead-extension,
        band-pull-apart, one-arm-dumbbell-row, assisted-pull-up, machine-row,
        bent-over-dumbbell-rear-delt-fly, dumbbell-curl, cable-rope-curl,
