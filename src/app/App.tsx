@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../db/db";
+import { db, getSettings } from "../db/db";
 import { Icon } from "../components/Icon";
 import { go, useHashRoute } from "./router";
 import { Home } from "../screens/Home";
@@ -13,6 +13,7 @@ import { WeekReview } from "../screens/WeekReview";
 import { SettingsScreen } from "../screens/Settings";
 import type { DayType } from "../data/types";
 import { useAppUpdate } from "../platform/updates";
+import { configureSound } from "../platform/audio";
 
 export function App() {
   const route = useHashRoute();
@@ -28,6 +29,12 @@ export function App() {
     setAutoResumed(true);
     if (active && !top && Date.now() - new Date(active.startedAt).getTime() < 6 * 3_600_000) go(`session/${active.id}`, true);
   }, [active, autoResumed, top]);
+
+  // One place keeps the sound engine in step with the saved settings.
+  const settings = useLiveQuery(getSettings, []);
+  useEffect(() => {
+    if (settings) configureSound(settings);
+  }, [settings]);
 
   const update = useAppUpdate();
   // Never interrupt a workout: no update notice while a session is running.

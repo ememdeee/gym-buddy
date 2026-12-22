@@ -52,6 +52,25 @@ Badan, tangan, ekor ikat kepala, barbel, dan botol adalah gambar WebP di `src/ma
 ## Gerakan latihan
 Figur 3D abu-abu terang dengan garis tepi #2B2B31, celana dan alat abu-abu gelap, otot utama kuning, otot bantu kuning muda. Latar kartu `--bg`, bayangan tipis di lantai. Sudut kamera dipilih per latihan supaya otot utama dan alatnya kelihatan. Saat prefers-reduced-motion: posisi awal dan akhir berdampingan, tanpa animasi.
 
+## Suara
+Semua efek dibuat dari kode (`src/platform/sounds.ts`), tanpa rekaman, jadi kecil dan jalan offline. Bawaannya "Campuran", dipilih dengan mendengarkan: dasar Lucu, tik dan istirahat habis dari Profesional. Di Pengaturan bisa diganti ke Lucu, Profesional, atau Realistik; ketuk untuk mendengar.
+
+| Momen | Bunyi |
+|---|---|
+| Mulai Latihan | sekali |
+| 5 detik terakhir istirahat | tik, makin dekat nol makin jelas |
+| Istirahat habis, atau timer mundur habis | "ting", paling keras |
+| Set tersimpan | pelan, karena sering |
+| Set terakhir satu latihan | sedang, menggantikan bunyi set tersimpan |
+| Rekor baru | menggantikan dua bunyi di atas |
+| Sesi selesai | sekali, hanya kalau sesi selesai |
+| Buddy diketuk | paling pelan |
+| Set dimulai, istirahat dilewati | diam |
+
+**Aturan suara:** satu kejadian satu bunyi. Setelah ada nyeri, tidak ada bunyi rekor, latihan selesai, atau sesi selesai. Tidak ada bunyi sebelum layar disentuh. Bunyi yang terlambat dibuang, tidak ditumpuk. Tombol suara di layar latihan (kiri atas) dan di Pengaturan memakai satu setelan yang sama, `soundOn`.
+
+**Mode silent dan musik:** web app tidak bisa membaca tombol silent iPhone. App memakai `navigator.audioSession.type = "ambient"`: bercampur dengan musik dan ikut diam saat silent. "Bunyi walau mode silent" memakai `playback` dan mati secara bawaan; saat menyala, Buddy tidak bersuara supaya musik tidak berhenti cuma karena Buddy diketuk.
+
 ## Layar (screens/)
 - Home.dc.html — Buddy besar + balon chat, 3 tombol Push/Pull/Leg (rekomendasi gelap + badge kuning), tombol Mulai, pemberitahuan (pasang app, review, backup) di bawah tombol Mulai supaya tombol tidak terdorong, strip Minggu ini, tab bar Home/Riwayat/Pengaturan. Pertama kali dibuka: sheet perkenalan 3 langkah.
 - S1Pratinjau — ketuk hari di Home langsung ke sini (tidak ada layar Pilih Hari terpisah). Ringkasan set/durasi, toggle Waktu mepet, daftar latihan dengan tanda naik/tetap, Mulai Latihan.

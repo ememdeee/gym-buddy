@@ -37,6 +37,11 @@ describe("app smoke test", () => {
     await screen.findByText("Leg Day");
     await click(/Mulai Latihan/);
     await screen.findByText(/Pemanasan dulu/);
+    // Mute from the workout; the choice is the same one as in Settings
+    await click("Matikan suara");
+    await waitFor(async () => expect((await db.settings.get("singleton"))?.soundOn).toBe(false));
+    await click("Nyalakan suara");
+    await waitFor(async () => expect((await db.settings.get("singleton"))?.soundOn).toBe(true));
     await click(/Lewati, langsung latihan/);
     await screen.findByText("Barbell Back Squat");
     expect((screen.getByRole("button", { name: /Isi beban dulu/ }) as HTMLButtonElement).disabled).toBe(true);

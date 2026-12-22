@@ -8,6 +8,8 @@ import { Icon } from "../components/Icon";
 import { Sheet, Switch, Toast } from "../components/ui";
 import { saveSettings } from "../db/db";
 import type { Settings } from "../db/types";
+import { configureSound, previewPack } from "../platform/audio";
+import { SOUND_PACKS, toSoundPack } from "../platform/sounds";
 import { APP_VERSION, applyBackup, backupFileName, buildBackup, deleteAllData, markBackedUp, parseBackup, shareOrDownload, type ParsedBackup } from "../db/backup";
 import { clearCopyBeforeImport, keepCopyBeforeImport, readCopyBeforeImport, undoImport } from "../db/undoImport";
 import { getExercise } from "../data/exercises";
@@ -37,6 +39,7 @@ export function SettingsScreen({ update }: { update: AppUpdate }) {
 
   if (!data) return <div className="screen" />;
   const st = data.settings;
+  const pack = toSoundPack(st.soundPack);
   const set = (patch: Partial<Settings>) => void saveSettings(patch);
 
   const doExport = async () => {
@@ -139,13 +142,35 @@ export function SettingsScreen({ update }: { update: AppUpdate }) {
       <section className="card">
         <div className="h2">Suara dan layar</div>
         <div className="setting">
-          <div><div className="bold strong">Bunyi timer</div><div className="small muted">Tik-tik 5 detik terakhir istirahat, lalu ding. Bunyi di atas musik, tidak menghentikannya. Tidak terdengar kalau iPhone dalam mode silent.</div></div>
-          <Switch on={st.soundOn} onChange={(v) => set({ soundOn: v })} label="Bunyi timer" />
+          <div><div className="bold strong">Suara</div><div className="small muted">Timer, set tersimpan, rekor, dan Buddy. Musikmu tetap jalan, dan ikut diam kalau iPhone dalam mode silent. Bisa juga dimatikan dari layar latihan.</div></div>
+          <Switch on={st.soundOn} onChange={(v) => set({ soundOn: v })} label="Suara" />
         </div>
+        {st.soundOn && (
+          <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
+            <div className="bold strong">Paket suara</div>
+            <div className="small muted">{SOUND_PACKS.find((p) => p.id === pack)!.about} Ketuk untuk mendengar.</div>
+            <div className="optgrid two">
+              {SOUND_PACKS.map((p) => (
+                <button
+                  key={p.id}
+                  className={`chip ${pack === p.id ? "on" : ""}`}
+                  aria-pressed={pack === p.id}
+                  onClick={() => {
+                    configureSound({ ...st, soundPack: p.id });
+                    previewPack(p.id);
+                    set({ soundPack: p.id });
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="setting">
           <div>
             <div className="bold strong">Bunyi walau mode silent</div>
-            <div className="small muted">Musik di HP akan berhenti tiap timer bunyi. Matikan supaya musik tetap jalan.</div>
+            <div className="small muted">Musik di HP akan berhenti tiap ada suara latihan. Matikan supaya musik tetap jalan.</div>
           </div>
           <Switch on={st.beepOverMusic} onChange={(v) => set({ beepOverMusic: v })} label="Bunyi walau silent" />
         </div>
