@@ -123,13 +123,13 @@ gym-buddy/
 ├── public/
 │   ├── icons/               ← ikon app (180x180 untuk iOS, 192, 512, maskable)
 │   ├── splash/              ← splash screen iOS
-│   ├── media/exercises/     ← gambar/animasi gerakan
 │   └── sounds/              ← bunyi beep, ding selesai
 ├── src/
 │   ├── app/                 ← routing, layout, provider
 │   ├── screens/             ← Home, ChooseDay, SessionPreview, ExerciseIntro,
 │   │                          ActiveSet, Rest, Summary, History, Settings, Onboarding
 │   ├── components/          ← Button, Card, Stepper, TimerRing, BottomSheet, dll
+│   ├── demos/               ← gerakan latihan 3D (13.4)
 │   ├── mascot/              ← komponen maskot + state animasi
 │   ├── data/
 │   │   ├── exercises.ts     ← katalog latihan (hardcoded)
@@ -273,7 +273,7 @@ interface Exercise {
   barWeightKg?: number;       // 20 untuk barbell standar
   placeholderKg?: number;     // hanya contoh teks di kolom kosong (mis. "bar kosong 20 kg"),
                               // TIDAK pernah disimpan atau dipakai untuk hitungan
-  media: { stills: string[]; animation?: string };
+  // gerakannya ada di src/demos, dicari lewat id latihan (13.4)
 }
 
 interface RoutineItem {
@@ -989,15 +989,17 @@ SVG dan CSS biasa ditambah Web Animations bawaan browser, tanpa library tambahan
 
 ### 13.4 Gambar / animasi gerakan latihan
 
-| Opsi | Keterangan |
-|---|---|
-| **A. Dataset gratis open-source** (misalnya *free-exercise-db*, berisi foto posisi awal dan akhir per latihan) | Gratis, lengkap. Dua foto diganti-ganti bergantian jadi animasi sederhana, diberi filter abu-abu supaya cocok palet. **Lisensi akan dicek dulu sebelum dipakai.** |
-| **B. Ilustrasi buatan sendiri** (figur sederhana gaya maskot, animasi SVG) | Paling konsisten dan lucu, tapi butuh waktu untuk 21 latihan + penggantinya |
-| **C. Layanan berbayar** (GIF animasi profesional) | Bagus, tapi berbayar dan lisensi distribusi ketat |
+**Keputusan (22 Des 2026):** digambar sendiri sebagai **figur 3D** di dalam app. Bukan foto, bukan video, tanpa link YouTube. Semua latihan di katalog (latihan utama dan penggantinya) sudah punya.
 
-**💡 Saran:** versi 1 pakai **A** supaya cepat jalan, lalu ganti bertahap ke **B** di fase polish untuk latihan yang paling sering. Semua media di-cache untuk offline (target total < 8 MB).
+- **Tampilan:** figur berotot abu-abu dengan garis tepi. Otot utama berwarna kuning, otot bantu kuning muda. Alatnya ikut digambar.
+- **Intro latihan:** kartu kecil dengan gerakan yang berulang. Ketuk untuk tampilan besar: posisi awal dan akhir, jeda, gerak lambat, putar sudut dengan geser, tips, dan kesalahan umum.
+- **Saat set dan istirahat:** tombol "Lihat gerakan" membuka tampilan yang sama. Timer tetap jalan. Saat istirahat, yang tampil adalah gerakan berikutnya.
+- **Offline:** tidak ada permintaan ke internet. Bentuk tubuh ada di satu file (`src/demos/body.bin`, sekitar 390 KB), dan tiap gerakan hanya beberapa baris kode. Semuanya ikut di-cache saat app dipasang.
+- **Hemat baterai:** gambar berhenti kalau tidak terlihat. Kalau "Reduce Motion" di iPhone menyala, posisi awal dan akhir tampil berdampingan tanpa animasi.
 
-Dua foto bergantian saja tidak cukup untuk belajar teknik, jadi setiap latihan juga punya **tips teknik** dan **2–3 kesalahan umum** dalam teks (bagian 11.5), ditulis manual untuk semua 21 latihan dan penggantinya.
+**Menambah latihan baru:** tulis gerakannya di `src/demos/push.ts`, `pull.ts`, atau `legs.ts`. Tes `tests/demos.test.ts` gagal kalau ada latihan tanpa gerakan, tangan lepas dari alat, kaki bergeser, atau sendi menekuk di luar batas wajar. Untuk melihat hasilnya: `npm run dev`, lalu buka `/gym-buddy/dev/demos.html`. Kalau bentuk tubuhnya diubah (`scripts/demo-body/`), jalankan `npm run demo-body`.
+
+Setiap latihan juga tetap punya **tips teknik** dan **2–3 kesalahan umum** dalam teks (bagian 11.5).
 
 ---
 

@@ -21,6 +21,7 @@ import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
 import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
+import { DemoButton, DemoCard } from "../demos";
 
 export function SessionScreen({ id }: { id: string }) {
   const [s, setS] = useState<Session | null | undefined>(undefined);
@@ -309,6 +310,7 @@ export function SessionScreen({ id }: { id: string }) {
         <div className="center">
           <div className="h2 tabnum">{w ? weightLabel(w.weightKg, ex) : weightLabel(it.currentKg, ex)}</div>
           <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${it.repMax}`} rep</div>
+          <DemoButton exerciseId={ex.id} />
         </div>
         <div className="grow" />
         <div className="row stick">
@@ -396,6 +398,7 @@ export function SessionScreen({ id }: { id: string }) {
               </div>
               {nextHint && !sug && <div className="small bold muted">{nextHint}</div>}
             </div>
+            <DemoButton exerciseId={nextEx.id} />
           </div>
         </div>
         <div style={{ height: 60, flex: "none" }} />
@@ -548,7 +551,6 @@ function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip,
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const muscles = ex.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(", ");
-  const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} proper form`)}`;
   const firstTime = it.trend === "new";
   const { setNo, warmupIdx } = s.currentStep;
   const warmups = it.warmups.slice(warmupIdx);
@@ -600,10 +602,7 @@ function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip,
 
       <div className="card col">
         <div className="small">{ex.description}</div>
-        <a className="row small bold" href={video} target="_blank" rel="noreferrer" style={{ color: "var(--strong)" }}>
-          <Icon name="video" size={18} />
-          Lihat contoh gerakan (butuh internet)
-        </a>
+        <DemoCard exerciseId={ex.id} />
       </div>
 
       {ex.safetyNotes && (

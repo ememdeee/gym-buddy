@@ -25,7 +25,7 @@ Kalau ada versi baru, app menampilkan "Versi baru Gym Buddy tersedia" (tidak saa
 - Riwayat (kalender, daftar, detail, edit/hapus set), beban per latihan.
 - Pengaturan: timer, istirahat, suara, layar, pengganti latihan, export / import backup, hapus data.
 
-Belum ada (sesuai PLAN.md bagian 14): animasi Buddy lengkap dan konfeti, gambar gerakan, set bonus adaptif, deload, review mingguan, check-in, profil awal, grafik progres.
+Belum ada (sesuai PLAN.md bagian 14): animasi Buddy lengkap dan konfeti, set bonus adaptif, deload, review mingguan, check-in, profil awal, grafik progres.
 
 ## Development
 
