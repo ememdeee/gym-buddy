@@ -9,6 +9,7 @@ vi.mock("virtual:pwa-register/react", () => ({
 
 import { db } from "../src/db/db";
 import type { Session } from "../src/db/types";
+import type { AppUpdate } from "../src/platform/updates";
 import { SettingsScreen } from "../src/screens/Settings";
 
 Object.defineProperty(window, "matchMedia", { value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
@@ -42,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("import replaces the data without opening the Share Sheet, and can be undone both ways", async () => {
-  render(<SettingsScreen />);
+  render(<SettingsScreen update={{ ready: false } as AppUpdate} />);
   await importFile();
   await waitFor(async () => expect(await ids()).toEqual(["new"]));
   expect(share).not.toHaveBeenCalled();
@@ -56,7 +57,7 @@ it("import replaces the data without opening the Share Sheet, and can be undone 
 
 it("falls back to a file when the copy does not fit", async () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
-  render(<SettingsScreen />);
+  render(<SettingsScreen update={{ ready: false } as AppUpdate} />);
   await importFile();
   await waitFor(async () => expect(await ids()).toEqual(["new"]));
   expect(share).toHaveBeenCalledTimes(1);

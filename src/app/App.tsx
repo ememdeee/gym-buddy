@@ -30,7 +30,6 @@ export function App() {
   }, [active, autoResumed, top]);
 
   const update = useAppUpdate();
-  const [later, setLater] = useState(false);
   // Never interrupt a workout: no update notice while a session is running.
   const sessionRunning = inSession || (active !== "loading" && !!active);
 
@@ -42,14 +41,14 @@ export function App() {
   else if (top === "history" && id === "week") screen = <WeekReview week={sub} />;
   else if (top === "history" && id) screen = <SessionDetail id={id} />;
   else if (top === "history") screen = <History />;
-  else if (top === "settings") screen = <SettingsScreen />;
+  else if (top === "settings") screen = <SettingsScreen update={update} />;
   else screen = <Home />;
 
   const tab = top === "history" ? "history" : top === "settings" ? "settings" : "home";
 
   return (
     <div className="app">
-      {update.needRefresh && !sessionRunning && !later && (
+      {update.showNotice && !sessionRunning && (
         <div className="toast" role="status">
           <div>
             <div>Versi baru Gym Buddy tersedia</div>
@@ -57,7 +56,7 @@ export function App() {
           </div>
           <div className="row">
             <button className="btn sm yellow" style={{ marginBottom: 0, boxShadow: "none" }} onClick={update.applyUpdate}>Update</button>
-            <button className="btn sm ghost" style={{ color: "#fff" }} onClick={() => setLater(true)}>Nanti</button>
+            <button className="btn sm ghost" style={{ color: "#fff" }} onClick={update.remindLater}>Nanti</button>
           </div>
         </div>
       )}

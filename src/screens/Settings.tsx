@@ -14,11 +14,11 @@ import { getExercise } from "../data/exercises";
 import { ROUTINES } from "../data/routines";
 import { wakeLockSupported } from "../platform/wakeLock";
 import { isStandalone } from "../platform/install";
-import { checkForUpdate } from "../platform/updates";
+import type { AppUpdate } from "../platform/updates";
 
 const ROUTINE_IDS = new Set(Object.values(ROUTINES).flatMap((r) => r.items.map((i) => i.exerciseId)));
 
-export function SettingsScreen() {
+export function SettingsScreen({ update }: { update: AppUpdate }) {
   const data = useAppData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -186,27 +186,36 @@ export function SettingsScreen() {
         <div className="small muted" style={{ marginTop: 4 }}>
           Gym Buddy versi {APP_VERSION}. {isStandalone() ? "Terpasang di Home Screen." : "Belum dipasang: buka di Safari, Share, lalu Add to Home Screen."}
         </div>
-        <button
-          className="btn block white"
-          style={{ marginTop: 12 }}
-          disabled={checking}
-          onClick={async () => {
-            setChecking(true);
-            const r = await checkForUpdate();
-            setChecking(false);
-            setMsg(
-              r === "found"
-                ? "Versi baru ketemu. Ketuk Update di notifikasi atas."
-                : r === "none"
+        {update.ready ? (
+          <>
+            <div className="bold strong" style={{ marginTop: 12 }}>Versi baru sudah siap.</div>
+            <button className="btn block yellow" style={{ marginTop: 8 }} onClick={update.applyUpdate}>Update sekarang</button>
+          </>
+        ) : (
+          <button
+            className="btn block white"
+            style={{ marginTop: 12 }}
+            disabled={checking}
+            onClick={async () => {
+              setChecking(true);
+              const r = await update.check();
+              setChecking(false);
+              // Found: the notice comes back and this button becomes "Update sekarang".
+              if (r === "found") return;
+              setMsg(
+                r === "none"
                   ? `Sudah versi terbaru (${APP_VERSION}).`
-                  : r === "offline"
-                    ? "Tidak ada internet. Coba lagi nanti."
-                    : "Cek update hanya jalan di app yang dibuka dari link Gym Buddy.",
-            );
-          }}
-        >
-          {checking ? "Mengecek..." : "Cek update"}
-        </button>
+                  : r === "downloading"
+                    ? "Versi baru lagi diunduh. Tombol Update muncul kalau sudah siap."
+                    : r === "offline"
+                      ? "Tidak ada internet. Coba lagi nanti."
+                      : "Cek update hanya jalan di app yang dibuka dari link Gym Buddy.",
+              );
+            }}
+          >
+            {checking ? "Mengecek..." : "Cek update"}
+          </button>
+        )}
         <div className="tiny muted" style={{ marginTop: 8 }}>Update hanya mengganti tampilan dan fitur app. Data latihanmu tetap tersimpan.</div>
         <button className="btn block danger" style={{ marginTop: 12 }} onClick={() => setDeleteOpen(true)}>
           <Icon name="trash" size={18} />
