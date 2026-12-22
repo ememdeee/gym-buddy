@@ -17,12 +17,14 @@
 | yellow | #FFC233 | ikat kepala Buddy, badge "Saran Coach", progres timer, pilihan aktif |
 | yellowDark | #E89F00 | gradasi ikat kepala |
 | yellowLight | #FFF3C4 | kartu tips coach, pill streak |
-| blush | #FFA3A3 | pipi dan lidah Buddy |
+| blush | #DE7F84 | lidah Buddy (pipi merah sengaja tidak dipakai) |
 
 Teks di atas kuning selalu #1E1E22. Font Nunito (500–900), angka timer `font-variant-numeric: tabular-nums`. Radius 16–30px. Tombol utama tinggi 60–68px.
 
 ## Buddy
-Mochi abu-abu, viewBox 0 0 124 110. Badan gradasi radial #FAFAFB → #D6D6DC → #A4A4AE, garis #2B2B31, ikat kepala gradasi kuning dengan garis putus putih. Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
+"Mochi Kenyal": mochi abu-abu 3D yang licin dan sedikit mengilap, ikat kepala kain kuning berjahit, tangan dan kaki pendek bulat, mata manik hitam kecil. Tetap natural: tanpa bulu, tanpa pipi merah, tanpa mata berkilau berlebihan.
+
+Badan, tangan, ekor ikat kepala, barbel, dan botol adalah gambar WebP di `src/mascot/art/` (satu kanvas 700x640, jadi selalu pas saat ditumpuk). Muka digambar dengan SVG (viewBox 0 0 124 110) supaya bisa berkedip, melirik, dan berganti ekspresi. Untuk mengubah gambar, ubah `scripts/buddy-art/render.html`, buka di Chrome, lalu tekan "Simpan WebP". Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
 
 **Mood** (`<Buddy mood="..." />`, daftar lengkap di `src/mascot/moods.ts`):
 

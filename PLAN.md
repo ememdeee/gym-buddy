@@ -955,7 +955,7 @@ Navigasi utama (tab bar bawah, disembunyikan saat sesi berjalan): **Home · Riwa
 
 ### 13.1 Konsep karakter — disetujui v0.2
 
-Karakter orisinal: **makhluk bulat seperti mochi abu-abu** dengan pipi lembut, mata bulat, dan **ikat kepala putih**, kadang pegang dumbbell mini. Bentuk sederhana supaya:
+Karakter orisinal: **makhluk bulat seperti mochi abu-abu** dengan tekstur 3D kenyal, mata manik hitam kecil, dan **ikat kepala kuning**, kadang angkat barbel. Bentuk sederhana supaya:
 - cocok dengan palet abu-abu/putih,
 - gampang dianimasikan (memantul, gepeng, melar),
 - tetap terbaca di ukuran kecil (ikon).
@@ -973,7 +973,7 @@ Daftar mood, sentuhan, dan aturan gerak ada di `docs/DESIGN.md` bagian Buddy. Ri
 
 ### 13.3 Cara membuatnya
 
-SVG dan CSS biasa ditambah Web Animations bawaan browser, tanpa library tambahan. Layar cukup memakai `<Buddy mood="cheer" />` atau `<BuddySays line="..." />`, jadi gambarnya bisa diganti nanti (misalnya ke Rive) tanpa mengubah layar.
+Gambar 3D yang sudah dirender (WebP, sekitar 55 KB), muka SVG, dan CSS biasa ditambah Web Animations bawaan browser, tanpa library tambahan. Layar cukup memakai `<Buddy mood="cheer" />` atau `<BuddySays line="..." />`, jadi gambarnya bisa diganti nanti (misalnya ke Rive) tanpa mengubah layar.
 
 ### 13.4 Gambar / animasi gerakan latihan
 
