@@ -113,7 +113,7 @@ export function weightHint(kg: number | null, ex: Exercise): string | null {
   if (ex.equipment === "ezbar") return "Isi beban total: bar + semua pelat.";
   const bar = ex.barWeightKg;
   if (bar == null) return null;
-  if (kg != null && belowBar(kg, ex)) return `${fmtKg(kg)} kg lebih ringan dari bar standar (${fmtKg(bar)} kg). Pakai alat lain, misalnya dumbbell? Tekan Ganti dulu. Kalau bar-mu memang ringan, biarkan saja.`;
+  if (kg != null && belowBar(kg, ex)) return `${fmtKg(kg)} kg lebih ringan dari bar standar (${fmtKg(bar)} kg). Cek lagi, mungkin latihannya beda (misalnya dumbbell). Kalau bar-mu memang ringan, biarkan saja.`;
   if (kg === bar) return `Beban total: bar ${fmtKg(bar)} kg tanpa pelat.`;
   if (kg != null) return `Beban total: bar ${fmtKg(bar)} kg + pelat ${fmtKg((kg - bar) / 2)} kg di tiap sisi.`;
   return `Isi beban total: bar (${fmtKg(bar)} kg) + semua pelat.`;
