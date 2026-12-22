@@ -12,7 +12,6 @@ const LAST_VERSION_KEY = "gym-buddy:last-version";
 export function useAppUpdate() {
   const {
     needRefresh: [needRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, r) {
       registration = r;
@@ -26,6 +25,10 @@ export function useAppUpdate() {
       setInterval(check, 60 * 60 * 1000);
     },
   });
+
+  // "Nanti" hides the notice; a manual check that finds the update brings it back.
+  const [later, setLater] = useState(false);
+  const [found, setFound] = useState(false);
 
   // After an update, say once that it worked.
   const [justUpdated, setJustUpdated] = useState<string | null>(null);
@@ -43,15 +46,43 @@ export function useAppUpdate() {
   }, []);
 
   return {
-    needRefresh,
-    applyUpdate: () => updateServiceWorker(true),
+    ready: needRefresh || found,
+    showNotice: (needRefresh || found) && !later,
+    remindLater: () => setLater(true),
+    check: async () => {
+      const r = await checkForUpdate();
+      if (r === "found") {
+        setFound(true);
+        setLater(false);
+      }
+      return r;
+    },
+    applyUpdate,
     justUpdated,
     dismissJustUpdated: () => setJustUpdated(null),
   };
 }
 
-/** Manual check from Settings. Resolves to true when a new version was found. */
-export async function checkForUpdate(): Promise<"found" | "none" | "offline" | "unavailable"> {
+export type AppUpdate = ReturnType<typeof useAppUpdate>;
+export type UpdateCheck = "found" | "none" | "downloading" | "offline" | "unavailable";
+
+/** Switches to the waiting version and reloads, so a tap on "Update" always does something. */
+export function applyUpdate(): void {
+  let done = false;
+  const reload = () => {
+    if (done) return;
+    done = true;
+    window.location.reload();
+  };
+  const waiting = registration?.waiting;
+  if (!waiting) return reload();
+  navigator.serviceWorker.addEventListener("controllerchange", reload);
+  waiting.postMessage({ type: "SKIP_WAITING" });
+  setTimeout(reload, 4000);
+}
+
+/** Looks for a new version, and waits up to 20 seconds for it to download. */
+async function checkForUpdate(): Promise<UpdateCheck> {
   if (!registration) return "unavailable";
   if (navigator.onLine === false) return "offline";
   try {
@@ -59,11 +90,11 @@ export async function checkForUpdate(): Promise<"found" | "none" | "offline" | "
   } catch {
     return "offline";
   }
-  // Give the new worker a moment to install.
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 80; i++) {
     if (registration.waiting) return "found";
     if (!registration.installing) break;
     await new Promise((r) => setTimeout(r, 250));
   }
-  return registration.waiting ? "found" : "none";
+  if (registration.waiting) return "found";
+  return registration.installing ? "downloading" : "none";
 }
