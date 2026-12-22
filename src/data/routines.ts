@@ -3,11 +3,11 @@ import type { DayType, Routine } from "./types";
 export const ROUTINES: Record<DayType, Routine> = {
   push: {
     dayType: "push",
-    version: 5,
+    version: 6,
     title: "Push Day",
     muscles: "dada, bahu, trisep",
     items: [
-      { exerciseId: "barbell-bench-press", sets: 3, repMin: 6, repMax: 10, restSec: 150, warmups: [[0.5, 8], [0.75, 4]], alternativeExerciseIds: ["dumbbell-bench-press"] },
+      { exerciseId: "dumbbell-bench-press", sets: 3, repMin: 6, repMax: 10, restSec: 150, warmups: [[0.5, 8], [0.75, 4]], alternativeExerciseIds: ["barbell-bench-press"] },
       { exerciseId: "incline-dumbbell-press", sets: 3, repMin: 8, repMax: 12, restSec: 90, alternativeExerciseIds: ["incline-machine-press"] },
       { exerciseId: "seated-dumbbell-shoulder-press", sets: 2, repMin: 8, repMax: 12, restSec: 90, alternativeExerciseIds: ["machine-shoulder-press"] },
       { exerciseId: "dumbbell-lateral-raise", sets: 4, repMin: 12, repMax: 20, restSec: 60, alternativeExerciseIds: ["cable-lateral-raise"] },
