@@ -14,13 +14,6 @@ export function monthTitle(d: Date): string {
 export function dayName(d: Date): string {
   return DAYS[d.getDay()];
 }
-export function greeting(d: Date): string {
-  const h = d.getHours();
-  if (h < 11) return "Pagi";
-  if (h < 15) return "Siang";
-  if (h < 18) return "Sore";
-  return "Malam";
-}
 export function daysAgo(iso: string | null | undefined, now: Date): string {
   if (!iso) return "belum pernah";
   const a = new Date(iso);

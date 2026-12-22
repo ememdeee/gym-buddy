@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAppData } from "../app/useData";
 import { go } from "../app/router";
 import { Buddy } from "../components/Buddy";
+import { SaysText, useChatter } from "../mascot/BuddySays";
+import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
 import { buildPlan, estimateMinutes, weightLabel } from "../coach/plan";
@@ -33,6 +35,10 @@ export function Preview({ day }: { day: DayType }) {
     const rec = recommendDay(history, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
     return { plan, rec, bonus };
   }, [data, day, short, bonusOn, now]);
+
+  // Buddy comments on opening the screen and on each flip of "Waktu mepet".
+  const flips = useRef(0);
+  const { text: buddyText, play } = useChatter(lineFor(`preview-${now.getTime()}-${flips.current}`, flips.current === 0 ? "preview" : short ? "previewShort" : "previewFull"));
 
   if (!data || !view) return <div className="screen" />;
   const { plan, rec, bonus } = view;
@@ -69,8 +75,9 @@ export function Preview({ day }: { day: DayType }) {
         <div className="grow col" style={{ gap: 6 }}>
           <div className="title">{DAY_TITLE[day]}</div>
           <div className="muted bold small">{line}</div>
+          <SaysText text={buddyText} />
         </div>
-        <Buddy mood="ready" size={96} label="Buddy siap" />
+        <Buddy mood="ready" size={96} label="Buddy siap" react={flips.current ? (short ? "up" : "nod") : undefined} reactKey={flips.current || undefined} onPlay={play} />
       </div>
 
       <div className="row">
@@ -84,7 +91,10 @@ export function Preview({ day }: { day: DayType }) {
           <div className="bold strong">Waktu mepet</div>
           <div className="small muted">± 35 menit: 4 latihan utama, set dan istirahat dikurangi</div>
         </div>
-        <Switch on={short} onChange={setShort} label="Waktu mepet" />
+        <Switch on={short} onChange={(v) => {
+          flips.current += 1;
+          setShort(v);
+        }} label="Waktu mepet" />
       </div>
 
       {bonus.length > 0 && (

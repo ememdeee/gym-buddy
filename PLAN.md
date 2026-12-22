@@ -964,33 +964,16 @@ Konsep mochi abu-abu berikat kepala **sudah kamu setujui**. Namanya **Buddy** (b
 
 ### 13.2 Ekspresi / state animasi
 
-| State | Kapan | Animasi |
-|---|---|---|
-| `idle` | Home, menunggu | napas naik turun, kedip |
-| `wave` | buka app | melambai |
-| `thinking` | menghitung rekomendasi | mata ke atas, "hmm" |
-| `ready` | Intro Latihan | pasang ikat kepala, mengepal |
-| `cheering` | Set Berjalan | lompat kecil berirama, "ayo!" |
-| `resting` | Istirahat | minum botol, duduk |
-| `alert` | istirahat habis | melompat, tanda seru |
-| `proud` | rekor baru | dada membusung, bintang |
-| `celebrate` | Ringkasan | menari + konfeti |
-| `sleepy` | lama tidak latihan | menguap, "kangen nih" |
+Daftar mood, sentuhan, dan aturan gerak ada di `docs/DESIGN.md` bagian Buddy. Ringkasnya:
 
-**Interaktif:**
-- Ketuk maskot → reaksi acak (tertawa, salto, kalimat motivasi).
-- Mata maskot mengikuti jari saat kamu menyentuh layar di Home.
-- Kalimat coach bervariasi (bank kalimat Bahasa Indonesia santai, tidak itu-itu saja).
+- 13 mood: idle, wave, soft, thinking, ready, cheer, rest, alert, proud, celebrate, sleepy, worried, tired.
+- Buddy bereaksi pada data asli: set kuat dipuji, set berat disemangati, rekor dirayakan, nyeri ditanggapi dengan tenang. Logikanya di `src/mascot/sessionBuddy.ts`.
+- Ketuk, ketuk berkali-kali, tahan, dan tarik punya reaksi sendiri. Mata mengikuti jari.
+- Kalimat Buddy ada di `src/coach/messages.ts`, tidak berulang sebelum semuanya terpakai. Alasan dan saran beban tetap dari coach, bukan dari Buddy.
 
-### 13.3 Cara membuatnya (jujur soal pilihan)
+### 13.3 Cara membuatnya
 
-| Opsi | Kelebihan | Kekurangan |
-|---|---|---|
-| **A. SVG + Motion (kode)** | Bisa langsung aku buat sendiri, ringan, offline, ekspresi bisa diatur lewat kode | Animasi tidak semulus buatan animator profesional |
-| **B. Rive** (state machine animasi) | Paling halus dan interaktif, satu file berisi semua state | Butuh desainer yang membuat file di editor Rive (aku tidak bisa membuat file Rive yang bagus) |
-| **C. Lottie** | Banyak animator familiar | Kurang interaktif dibanding Rive, file lebih besar |
-
-**💡 Saran:** versi 1 pakai **Opsi A** (aku buat lengkap dengan semua state di atas). Komponen maskot dibuat dengan antarmuka `<Mascot state="cheering" />` supaya nanti bisa diganti ke Rive tanpa mengubah layar lain, kalau kamu mau menyewa desainer.
+SVG dan CSS biasa ditambah Web Animations bawaan browser, tanpa library tambahan. Layar cukup memakai `<Buddy mood="cheer" />` atau `<BuddySays line="..." />`, jadi gambarnya bisa diganti nanti (misalnya ke Rive) tanpa mengubah layar.
 
 ### 13.4 Gambar / animasi gerakan latihan
 

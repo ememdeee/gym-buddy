@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { db, getSettings, saveSettings } from "../db/db";
 import type { Session, SetLog, Settings } from "../db/types";
 import type { Rir } from "../data/types";
@@ -7,7 +7,10 @@ import { DAY_TITLE } from "../data/routines";
 import { MUSCLE_LABEL } from "../data/muscles";
 import { go } from "../app/router";
 import { longDate } from "../app/format";
-import { Buddy } from "../components/Buddy";
+import { Buddy, type BuddyReaction } from "../components/Buddy";
+import { BuddySays } from "../mascot/BuddySays";
+import { judgeSet, sessionBuddy, slotOf, weightKind, type BuddyState, type Moment, type PlanChange } from "../mascot/sessionBuddy";
+import { lineFor } from "../coach/messages";
 import { Icon } from "../components/Icon";
 import { Progress, RepStepper, Sheet, TimerRing, WeightStepper, fmtClock, useNow } from "../components/ui";
 import { computeStates } from "../coach/history";
@@ -20,8 +23,6 @@ import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
 import { DemoButton, DemoCard } from "../demos";
 
-const CHEERS = ["Fokus teknik, napas teratur. Gas!", "Ayo! Pelan turun, kuat naik!", "Kamu pasti bisa!", "Satu rep lagi, satu rep lagi!", "Kontrol gerakannya, mantap!"];
-
 export function SessionScreen({ id }: { id: string }) {
   const [s, setS] = useState<Session | null | undefined>(undefined);
   const [states, setStates] = useState<StateMap>({});
@@ -31,6 +32,19 @@ export function SessionScreen({ id }: { id: string }) {
   const unlocked = useRef(false);
   const now = useNow(250);
 
+  // What Buddy reacts to (see mascot/sessionBuddy.ts).
+  const [mine, setMine] = useState<SetLog[]>([]);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const [planChange, setPlanChange] = useState<PlanChange | null>(null);
+  const [bump, setBump] = useState<{ n: number; at: number; react: BuddyReaction }>({ n: 0, at: 0, react: "nod" });
+  const sayTimer = useRef(0);
+  useEffect(() => () => clearTimeout(sayTimer.current), []);
+  const last = useMemo(() => {
+    const work = mine.filter((l) => !l.isWarmup).sort((a, b) => a.workEndedAt.localeCompare(b.workEndedAt));
+    const log = work.pop();
+    return log ? { log, result: judgeSet(log, work, states[log.exerciseId]?.bestE1rmKg) } : null;
+  }, [mine, states]);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -39,6 +53,7 @@ export function SessionScreen({ id }: { id: string }) {
       setSettings(st);
       setSoundEnabled(st.soundOn);
       setStates(computeStates(all.sessions, all.logs, id));
+      setMine(all.logs.filter((l) => l.sessionId === id));
       setS(row ?? null);
       if (row?.status === "in_progress" && st.keepScreenOn) void keepScreenOn(true);
     })();
@@ -50,6 +65,7 @@ export function SessionScreen({ id }: { id: string }) {
 
   const commit = useCallback(async (next: Session, log?: SetLog | null, done?: boolean) => {
     setS(next);
+    if (log) setMine((m) => [...m, log]);
     await db.transaction("rw", db.sessions, db.setLogs, async () => {
       if (log) await db.setLogs.put(log);
       await db.sessions.put(next);
@@ -135,6 +151,37 @@ export function SessionScreen({ id }: { id: string }) {
   const st = states[it.exerciseId];
   const remainingItems = s.plan.filter((p, i) => i >= s.currentStep.itemIdx && !p.skipped && !p.painStopped).length;
 
+  const buddy = sessionBuddy({ s, now, last, moment, planChange });
+  const bumped = now - bump.at < 400;
+  const says = (
+    <BuddySays
+      line={sheet === "pain" ? "Aku di sini." : lineFor(buddy.key, buddy.say, buddy.ctx)}
+      mood={sheet === "pain" ? "worried" : buddy.mood}
+      size={phase === "ready" ? 130 : 110}
+      react={bumped ? bump.react : buddy.react}
+      reactKey={`${buddy.key}|${bump.n}`}
+      confetti={buddy.say === "record"}
+    />
+  );
+  const note = (kind: Moment["kind"]) => setMoment({ kind, key: `${kind}-${Date.now()}`, at: Date.now() });
+  const changePlan = (kind: PlanChange["kind"], next: Session) => setPlanChange({ kind, key: `${kind}-${Date.now()}`, slot: slotOf(next) });
+  // Buddy moves on every tap, but only talks once the weight stops changing.
+  const onWeight = (next: Session) => {
+    const kg = E.currentItem(next).currentKg;
+    if (kg !== it.currentKg) {
+      const kind = weightKind(it.currentKg, kg, it.exerciseId);
+      setBump({ n: bump.n + 1, at: Date.now(), react: kind === "weightUp" ? "up" : kind === "weightDown" ? "down" : "nod" });
+      clearTimeout(sayTimer.current);
+      if (kg != null) sayTimer.current = window.setTimeout(() => note(kind), 500);
+    }
+    void commit(next);
+  };
+  const skipExercise = async () => {
+    const r = E.skipCurrentExercise(s, Date.now());
+    if (!r.done) changePlan("skip", r.session);
+    await commit(r.session, null, r.done);
+  };
+
   const header = (
     <div className="col" style={{ gap: 8 }}>
       <div className="between">
@@ -164,7 +211,7 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="time">{fmtClock(Math.max(0, left))}</div>
           <div className="small bold muted">{left > 0 ? "pemanasan umum" : "selesai!"}</div>
         </TimerRing>
-        <div className="center"><Buddy mood="ready" size={110} /></div>
+        {says}
         <div className="grow" />
         <button className="btn primary block" onClick={() => act(() => commit(E.finishWarmup(s)))}>
           {left > 0 ? "Lewati, langsung latihan" : "Lanjut ke latihan"}
@@ -175,15 +222,13 @@ export function SessionScreen({ id }: { id: string }) {
     body = (
       <IntroView
         s={s}
-        onWeight={(kg) => void commit(E.setWeight(s, kg))}
+        buddy={buddy}
+        changed={planChange?.slot === slotOf(s)}
+        bump={bump}
+        onWeight={(kg) => onWeight(E.setWeight(s, kg))}
         onReady={() => act(() => commit(E.startSet(s, Date.now())))}
         onSwap={() => setSheet("swap")}
-        onSkip={() =>
-          act(async () => {
-            const r = E.skipCurrentExercise(s, Date.now());
-            await commit(r.session, null, r.done);
-          })
-        }
+        onSkip={() => act(skipExercise)}
       />
     );
   } else if (phase === "ready") {
@@ -197,7 +242,7 @@ export function SessionScreen({ id }: { id: string }) {
             {w ? `Pemanasan ${s.currentStep.warmupIdx + 1} dari ${it.warmups.length}` : alert ? `Ayo, set ke-${s.currentStep.setNo}!` : `Set ${s.currentStep.setNo} dari ${it.sets}`}
           </div>
         </div>
-        <div className="center"><Buddy mood={alert ? "cheer" : "ready"} size={130} /></div>
+        {says}
         {s.currentStep.coachNote && <div className="card tip small bold strong center">{s.currentStep.coachNote}</div>}
         {w ? (
           <div className="card center col" style={{ gap: 4 }}>
@@ -211,7 +256,7 @@ export function SessionScreen({ id }: { id: string }) {
               <div className="label">Beban set ini</div>
               <div className="small bold muted">target {it.repMin}–{it.repMax} rep</div>
             </div>
-            <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={(kg) => void commit(E.setWeight(s, kg))} />
+            <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={(kg) => onWeight(E.setWeight(s, kg))} />
             {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
             {repHint(st, it, s.currentStep.setNo).goal && <div className="small bold strong center">{repHint(st, it, s.currentStep.setNo).goal}</div>}
           </div>
@@ -238,10 +283,7 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="h2">{ex.name}</div>
           <div className="small bold muted">{w ? `Pemanasan ${s.currentStep.warmupIdx + 1} dari ${it.warmups.length}` : `Set ${s.currentStep.setNo} dari ${it.sets}`}</div>
         </div>
-        <div className="row" style={{ justifyContent: "center" }}>
-          <div className="bubble side" style={{ fontSize: 15, maxWidth: 190 }}>{CHEERS[(s.currentStep.setNo + s.currentStep.itemIdx) % CHEERS.length]}</div>
-          <Buddy mood="cheer" size={100} />
-        </div>
+        {says}
         <TimerRing fraction={countdown ? Math.max(0, left) / settings.workTimerSec : (elapsed % 60) / 60}>
           <div className="time">{fmtClock(countdown ? Math.max(0, left) : elapsed)}</div>
           <div className="small bold muted">{countdown ? (left > 0 ? "sisa waktu" : "waktu habis") : "berjalan"}</div>
@@ -305,21 +347,18 @@ export function SessionScreen({ id }: { id: string }) {
     const sug = s.currentStep.suggestion;
     body = (
       <>
-        <div className="row" style={{ alignItems: "center" }}>
-          <div className="grow col" style={{ gap: 4 }}>
-            <div className="title">Istirahat</div>
-            <div className="bubble side" style={{ fontSize: 15, textAlign: "left", marginLeft: 6 }}>{toIntro ? "Minum dulu. Siapkan alat berikutnya ya." : "Minum dulu. Napas teratur ya."}</div>
-          </div>
-          <Buddy mood="rest" size={110} />
+        <div className="col" style={{ gap: 4 }}>
+          <div className="title center">Istirahat</div>
+          {says}
         </div>
         <TimerRing fraction={left / total}>
           <div className="time">{fmtClock(left)}</div>
           <div className="small bold muted">dari {fmtClock(total)}</div>
         </TimerRing>
         <div className="row">
-          <button className="btn white grow" onClick={() => void commit(E.adjustRest(s, -15, Date.now()))}>−15 dtk</button>
-          <button className="btn white grow" onClick={() => void commit(E.adjustRest(s, 15, Date.now()))}>+15 dtk</button>
-          <button className="btn grow" onClick={() => act(() => commit(E.endRest(s, Date.now(), false)))}>Lewati</button>
+          <button className="btn white grow" onClick={() => { note("restLess"); void commit(E.adjustRest(s, -15, Date.now())); }}>−15 dtk</button>
+          <button className="btn white grow" onClick={() => { note("restMore"); void commit(E.adjustRest(s, 15, Date.now())); }}>+15 dtk</button>
+          <button className="btn grow" onClick={() => act(() => { note("restSkip"); return commit(E.endRest(s, Date.now(), false)); })}>Lewati</button>
         </div>
         <div className="card row">
           <div className="grow">
@@ -338,7 +377,7 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="card tip col">
             <div className="bold strong">{sug.text}</div>
             <div className="row">
-              <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => void commit(E.applySuggestion(s, Date.now()))}>{sug.addRestSec ? "Tambah 1 menit" : `Pakai ${fmtKg(sug.weightKg)} kg`}</button>
+              <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => onWeight(E.applySuggestion(s, Date.now()))}>{sug.addRestSec ? "Tambah 1 menit" : `Pakai ${fmtKg(sug.weightKg)} kg`}</button>
               <button className="btn sm white grow" onClick={() => void commit(E.dismissSuggestion(s))}>{sug.addRestSec ? "Nggak usah" : `Tetap ${fmtKg(it.currentKg ?? 0)} kg`}</button>
             </div>
           </div>
@@ -363,8 +402,7 @@ export function SessionScreen({ id }: { id: string }) {
               onClick={() =>
                 act(async () => {
                   setSheet(null);
-                  const r = E.skipCurrentExercise(s, Date.now());
-                  await commit(r.session, null, r.done);
+                  await skipExercise();
                 })
               }
             >
@@ -379,7 +417,7 @@ export function SessionScreen({ id }: { id: string }) {
       {sheet === "end" && (
         <Sheet onClose={() => setSheet(null)}>
           <div className="row">
-            <Buddy mood="ready" size={64} />
+            <Buddy mood="soft" size={64} />
             <div className="col" style={{ gap: 4 }}>
               <div className="h2">Yakin mau selesai sekarang?</div>
               <div className="small muted">
@@ -398,8 +436,7 @@ export function SessionScreen({ id }: { id: string }) {
               onClick={() =>
                 act(async () => {
                   setSheet(null);
-                  const r = E.skipCurrentExercise(s, Date.now());
-                  await commit(r.session, null, r.done);
+                  await skipExercise();
                 })
               }
             >
@@ -431,6 +468,7 @@ export function SessionScreen({ id }: { id: string }) {
             act(async () => {
               setSheet(null);
               const r = E.reportPain(s, reps, action, states, Date.now());
+              if (!r.done) changePlan("pain", r.session);
               await commit(r.session, r.log, r.done);
             })
           }
@@ -444,7 +482,9 @@ export function SessionScreen({ id }: { id: string }) {
           onSwap={(altId, makeDefault) =>
             act(async () => {
               setSheet(null);
-              await commit(E.swapExercise(s, altId, states, new Date()));
+              const next = E.swapExercise(s, altId, states, new Date());
+              changePlan("swap", next);
+              await commit(next);
               if (makeDefault) {
                 const swaps = { ...settings.exerciseSwaps };
                 if (altId === it.routineExerciseId) delete swaps[it.routineExerciseId];
@@ -466,14 +506,22 @@ function unitOf(ex: ReturnType<typeof getExercise>) {
   return ex.weightMode === "perHand" ? "kg per tangan" : "kg";
 }
 
-function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void }) {
+function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip }: { s: Session; buddy: BuddyState; changed: boolean; bump: { n: number; react: BuddyReaction }; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void }) {
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const muscles = ex.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(", ");
   const firstTime = it.trend === "new";
   return (
     <>
-      {s.currentStep.transitionNote && <div className="card tip bold strong center">{s.currentStep.transitionNote}</div>}
+      {(s.currentStep.transitionNote || changed) && (
+        <div className="card tip row">
+          <Buddy mood={buddy.mood} size={64} react={buddy.react} reactKey={buddy.key} />
+          <div className="grow">
+            {s.currentStep.transitionNote && <div className="bold strong">{s.currentStep.transitionNote}</div>}
+            <div className="small bold muted">{lineFor(buddy.key, buddy.say, buddy.ctx)}</div>
+          </div>
+        </div>
+      )}
       <div className="card col">
         <div className="between" style={{ alignItems: "flex-start" }}>
           <div>
@@ -496,7 +544,7 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
         <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={onWeight} />
         {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
         <div className="card tip small bold strong row" style={{ padding: 12 }}>
-          <Buddy mood="idle" size={34} />
+          <Buddy mood="idle" size={44} react={bump.n ? bump.react : undefined} reactKey={bump.n || undefined} />
           <span>{firstTime ? `Latihan baru! Pakai beban yang terasa pas buat ${it.repMin}–${it.repMax} rep, nanti aku yang hitung selanjutnya.` : it.reason}</span>
         </div>
       </div>
@@ -547,15 +595,28 @@ function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain }: { s: Sessi
   const ex = getExercise(it.exerciseId);
   const [reps, setReps] = useState(hint.reps);
   const [rir, setRir] = useState<Rir | null>(null);
+  const lastReps = useRef(hint.reps); // reps before the last tap: Buddy hops up or squishes down
+  const changeReps = (v: number) => {
+    lastReps.current = reps;
+    setReps(v);
+  };
   return (
     <Sheet>
-      <div className="center col" style={{ gap: 2 }}>
+      <div className="center col" style={{ gap: 2, position: "relative" }}>
+        <div style={{ position: "absolute", left: 4, top: 0, lineHeight: 0 }}>
+          <Buddy
+            mood={rir == null ? "thinking" : rir === "0" ? "tired" : rir === "1-2" ? "wave" : "proud"}
+            size={58}
+            react={reps > lastReps.current ? "up" : reps < lastReps.current ? "down" : undefined}
+            reactKey={reps === hint.reps && lastReps.current === hint.reps ? undefined : reps}
+          />
+        </div>
         <div className="title">Set {s.currentStep.setNo} selesai!</div>
         <div className="small bold muted">{weightLabel(it.currentKg, ex)} · {elapsedSec} detik</div>
       </div>
       <div className="col">
         <div className="h2 center">Berapa rep berhasil?</div>
-        <RepStepper value={reps} onChange={setReps} />
+        <RepStepper value={reps} onChange={changeReps} />
         <div className="tiny muted center bold">{hint.source} · target {it.repMin}–{it.repMax}</div>
       </div>
       <div className="col">
@@ -592,7 +653,7 @@ function PainSheet({ s, onClose, onConfirm }: { s: Session; onClose: () => void;
   return (
     <Sheet onClose={onClose}>
       <div className="row">
-        <Buddy mood="idle" size={64} />
+        <Buddy mood="worried" size={64} calm />
         <div className="bold strong">Oke, berhenti dulu. Kalau nyerinya tajam atau tidak hilang, cek ke dokter atau fisioterapis ya.</div>
       </div>
       {working && (
@@ -643,10 +704,21 @@ export function SummaryView({ s, onDone, fromHistory }: { s: Session; onDone: ()
     if (row && (row.notes ?? "") !== notes) await db.sessions.put({ ...row, notes });
   };
   const done = s.status === "completed";
+  const pain = s.plan.some((p) => p.painStopped);
+  const records = sum?.prs.length ?? 0;
+  const say = pain ? (done ? "doneCare" : "endedCare") : !done ? "ended" : records ? "doneRecord" : "done";
+  const party = done && !pain;
   return (
     <main className="screen session">
       <div className="col center" style={{ alignItems: "center", gap: 6, marginTop: 10 }}>
-        <Buddy mood={done ? "celebrate" : "idle"} size={150} />
+        <BuddySays
+          layout="stack"
+          line={lineFor(`summary-${s.id}`, say, { day: DAY_TITLE[s.dayType], n: records || sum?.setsDone })}
+          mood={party ? (fromHistory ? "proud" : "celebrate") : "soft"}
+          size={150}
+          calm={pain}
+          confetti={party && !fromHistory}
+        />
         <div className="title">{done ? `Selamat! ${DAY_TITLE[s.dayType]} selesai.` : `${DAY_TITLE[s.dayType]} diakhiri.`}</div>
         <div className="muted bold">
           {fromHistory
