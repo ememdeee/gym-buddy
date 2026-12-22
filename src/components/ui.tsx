@@ -92,13 +92,13 @@ export function RepStepper({ value, onChange }: { value: number; onChange: (v: n
   );
 }
 
-export function TimerRing({ fraction, children }: { fraction: number; children: ReactNode }) {
+export function TimerRing({ fraction, size = 250, children }: { fraction: number; size?: number; children: ReactNode }) {
   const r = 110;
   const c = 2 * Math.PI * r;
   const f = Math.max(0, Math.min(1, fraction));
   return (
-    <div className="ring">
-      <svg viewBox="0 0 250 250" width="250" height="250" aria-hidden="true">
+    <div className="ring" style={{ width: size, height: size, fontSize: Math.round(size * 0.24) }}>
+      <svg viewBox="0 0 250 250" width={size} height={size} aria-hidden="true">
         <circle cx="125" cy="125" r={r} fill="#fff" stroke="#E8E8E4" strokeWidth="16" />
         <circle cx="125" cy="125" r={r} fill="none" stroke="#FFC233" strokeWidth="16" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} style={{ transition: "stroke-dashoffset .25s linear" }} />
       </svg>

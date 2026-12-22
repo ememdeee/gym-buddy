@@ -24,12 +24,36 @@ import { fmtKg } from "../coach/progression";
 const ORDER_UI: DayType[] = ["push", "pull", "legs"];
 const WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
+const WELCOME = [
+  ["Pilih hari", "Aku sarankan Push, Pull, atau Leg dari kondisi ototmu."],
+  ["Isi beban yang terasa pas", "Cukup sekali di tiap latihan baru, sesudah itu aku yang hitung."],
+  ["Catat rep dan sisa tenaga", "Dari situ aku tahu kapan beban naik, tetap, atau turun."],
+];
+const WELCOME_KEY = "gym-buddy:welcome";
+
+function welcomeSeen(): boolean {
+  try {
+    return localStorage.getItem(WELCOME_KEY) != null;
+  } catch {
+    return true; // storage is blocked: rather no introduction than one on every visit
+  }
+}
+
 export function Home() {
   const data = useAppData();
   const [selected, setSelected] = useState<DayType | null>(null);
   const [installOpen, setInstallOpen] = useState(false);
   const [confirmAgain, setConfirmAgain] = useState(false);
   const [musclesOpen, setMusclesOpen] = useState(false);
+  const [welcome, setWelcome] = useState(() => !welcomeSeen());
+  const closeWelcome = () => {
+    setWelcome(false);
+    try {
+      localStorage.setItem(WELCOME_KEY, "1");
+    } catch {
+      /* only this visit */
+    }
+  };
   const now = useMemo(() => new Date(), []);
 
   // Buddy arrives waving (or half asleep after days away), then settles down.
@@ -106,16 +130,6 @@ export function Home() {
         )}
       </div>
 
-      {!standalone && (
-        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => setInstallOpen(true)}>
-          <Icon name="download" />
-          <div className="grow">
-            <div className="bold strong">Pasang ke Home Screen</div>
-            <div className="small muted">Biar jalan offline dan datamu aman. Ketuk untuk caranya.</div>
-          </div>
-        </button>
-      )}
-
       {view.active && (
         <div className="card dark col">
           <div className="bold">Sesi {DAY_TITLE[view.active.dayType]} belum selesai.</div>
@@ -139,46 +153,11 @@ export function Home() {
         </div>
       )}
 
-      {view.light && !view.active && (
-        <div className="card tip between">
-          <div>
-            <div className="bold strong">Minggu ringan</div>
-            <div className="small muted">Sampai {longDate(view.light)}. Set dan beban sudah aku kurangi.</div>
-          </div>
-          <button className="btn sm white" onClick={() => void saveSettings(endDeload(data.sessions, data.settings, now))}>Akhiri</button>
-        </div>
-      )}
-
-      {view.review && !view.active && (
-        <div className="card row" style={{ padding: "12px 8px 12px 16px" }}>
-          <button className="row grow" style={{ border: 0, background: "none", padding: 0, textAlign: "left" }} onClick={() => go(`history/week/${view.review}`)}>
-            <Buddy mood="ready" size={48} />
-            <span className="grow">
-              <span className="bold strong" style={{ display: "block" }}>Review minggu lalu siap</span>
-              <span className="small muted">Lihat hasilmu dan satu saran dariku.</span>
-            </span>
-          </button>
-          <button className="iconbtn" aria-label="Tutup review" onClick={() => void saveSettings({ lastReviewWeek: view.review })}>
-            <Icon name="x" size={18} />
-          </button>
-        </div>
-      )}
-
-      {view.backupDue && !view.active && (
-        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => go("settings")}>
-          <Icon name="shield" />
-          <div className="grow">
-            <div className="bold strong">Waktunya backup data</div>
-            <div className="small muted">Satu ketuk di Pengaturan, biar latihanmu nggak hilang.</div>
-          </div>
-        </button>
-      )}
-
       <BuddySays
         layout="stack"
         line={bubble}
         mood={mood}
-        size={180}
+        size={150}
         label={resting ? "Buddy istirahat" : "Buddy menyapa"}
         react={selected ? "boing" : undefined}
         reactKey={selected ?? undefined}
@@ -205,6 +184,52 @@ export function Home() {
         <button className="btn primary block" onClick={startDay}>
           <Icon name="play" size={20} fill="#fff" stroke="#fff" />
           Mulai {DAY_TITLE[day]}
+        </button>
+      )}
+
+      {/* Notices come after the start button, so they never push it off the screen. Only the deload offer stays on top: it changes what is started. */}
+      {view.light && !view.active && (
+        <div className="card tip between">
+          <div>
+            <div className="bold strong">Minggu ringan</div>
+            <div className="small muted">Sampai {longDate(view.light)}. Set dan beban sudah aku kurangi.</div>
+          </div>
+          <button className="btn sm white" onClick={() => void saveSettings(endDeload(data.sessions, data.settings, now))}>Akhiri</button>
+        </div>
+      )}
+
+      {!standalone && (
+        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => setInstallOpen(true)}>
+          <Icon name="download" />
+          <div className="grow">
+            <div className="bold strong">Pasang ke Home Screen</div>
+            <div className="small muted">Biar jalan offline dan datamu aman. Ketuk untuk caranya.</div>
+          </div>
+        </button>
+      )}
+
+      {view.review && !view.active && (
+        <div className="card row" style={{ padding: "12px 8px 12px 16px" }}>
+          <button className="row grow" style={{ border: 0, background: "none", padding: 0, textAlign: "left" }} onClick={() => go(`history/week/${view.review}`)}>
+            <Buddy mood="ready" size={48} />
+            <span className="grow">
+              <span className="bold strong" style={{ display: "block" }}>Review minggu lalu siap</span>
+              <span className="small muted">Lihat hasilmu dan satu saran dariku.</span>
+            </span>
+          </button>
+          <button className="iconbtn" aria-label="Tutup review" onClick={() => void saveSettings({ lastReviewWeek: view.review })}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+      )}
+
+      {view.backupDue && !view.active && (
+        <button className="card tip row" style={{ border: 0, textAlign: "left" }} onClick={() => go("settings")}>
+          <Icon name="shield" />
+          <div className="grow">
+            <div className="bold strong">Waktunya backup data</div>
+            <div className="small muted">Satu ketuk di Pengaturan, biar latihanmu nggak hilang.</div>
+          </div>
         </button>
       )}
 
@@ -267,6 +292,36 @@ export function Home() {
           >
             Tetap latihan {DAY_TITLE[day]}
           </button>
+        </Sheet>
+      )}
+
+      {welcome && data.sessions.length === 0 && (
+        <Sheet onClose={closeWelcome}>
+          <div className="row">
+            <Buddy mood="wave" size={84} />
+            <div>
+              <div className="title">Halo! Aku {data.settings.mascotName}.</div>
+              <div className="small muted">Coach latihanmu. Begini cara mainnya:</div>
+            </div>
+          </div>
+          <div className="list">
+            {WELCOME.map(([title, text], i) => (
+              <div className="item" key={title}>
+                <div className="num">{i + 1}</div>
+                <div className="grow">
+                  <div className="bold strong">{title}</div>
+                  <div className="small muted">{text}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {!standalone && (
+            <button className="btn block white" onClick={() => { closeWelcome(); setInstallOpen(true); }}>
+              <Icon name="download" size={18} />
+              Pasang ke Home Screen dulu
+            </button>
+          )}
+          <button className="btn primary block" onClick={closeWelcome}>Oke, siap</button>
         </Sheet>
       )}
 

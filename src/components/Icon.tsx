@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   x: "M6 6l12 12M18 6L6 18",
   back: "M15 18l-6-6 6-6",
   chev: "M9 6l6 6-6 6",
+  chevDown: "M6 9l6 6 6-6",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   swap: "M7 7h13l-4-4M17 17H4l4 4",
   alert: "M12 8v5M12 16.5v.5M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
