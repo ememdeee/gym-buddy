@@ -49,6 +49,16 @@ describe("export / import", () => {
     expect(await db.setLogs.count()).toBe(1);
   });
 
+  it("a backup from before bonus sets still imports and feeds the coach", async () => {
+    const { trainingHistory } = await import("../src/coach/history");
+    const { recommendDay } = await import("../src/coach/recommendDay");
+    const old = { app: "gym-buddy", schemaVersion: 1, exportedAt: "2026-12-14T12:00:00.000Z", appVersion: "0.1.3", data: { settings: null, sessions: [session], setLogs: [log] } };
+    await applyBackup(parseBackup(JSON.stringify(old)).backup, "replace");
+    const hist = trainingHistory(await db.sessions.toArray(), await db.setLogs.toArray());
+    expect(hist).toEqual([{ dayType: "push", at: new Date(session.startedAt), valid: true, sets: [{ exerciseId: "barbell-bench-press", rir: "1-2", pain: false }] }]);
+    expect(recommendDay(hist, new Date("2026-12-16T10:00:00.000Z")).dayType).toBe("pull");
+  });
+
   it("rejects broken files without touching data", async () => {
     await db.sessions.put(session);
     expect(() => parseBackup("not json")).toThrow(/bukan file backup/);

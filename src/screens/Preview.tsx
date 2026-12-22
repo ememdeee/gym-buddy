@@ -5,9 +5,11 @@ import { Buddy } from "../components/Buddy";
 import { Icon } from "../components/Icon";
 import { Switch } from "../components/ui";
 import { buildPlan, estimateMinutes, weightLabel } from "../coach/plan";
-import { computeStates, dayHistory } from "../coach/history";
+import { computeStates, trainingHistory } from "../coach/history";
 import { recommendDay } from "../coach/recommendDay";
+import { applyBonus, bonusSets } from "../coach/volume";
 import { getExercise } from "../data/exercises";
+import { MUSCLE_LABEL } from "../data/muscles";
 import { DAY_TITLE, ROUTINES } from "../data/routines";
 import type { DayType } from "../data/types";
 import { createSession } from "../session/actions";
@@ -17,19 +19,24 @@ import { keepScreenOn } from "../platform/wakeLock";
 export function Preview({ day }: { day: DayType }) {
   const data = useAppData();
   const [short, setShort] = useState(false);
+  const [bonusOn, setBonusOn] = useState(true);
   const [starting, setStarting] = useState(false);
   const now = useMemo(() => new Date(), []);
 
   const view = useMemo(() => {
     if (!data || !ROUTINES[day]) return null;
     const states = computeStates(data.sessions.filter((s) => s.status !== "in_progress"), data.logs);
-    const plan = buildPlan(day, short ? "short" : "normal", data.settings, states, now);
-    const rec = recommendDay(dayHistory(data.sessions, data.logs), now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
-    return { plan, rec };
-  }, [data, day, short, now]);
+    const history = trainingHistory(data.sessions, data.logs);
+    const base = buildPlan(day, short ? "short" : "normal", data.settings, states, now);
+    const bonus = short ? [] : bonusSets(base, history, now);
+    const plan = bonusOn ? applyBonus(base, bonus) : base;
+    const rec = recommendDay(history, now, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays });
+    return { plan, rec, bonus };
+  }, [data, day, short, bonusOn, now]);
 
   if (!data || !view) return <div className="screen" />;
-  const { plan, rec } = view;
+  const { plan, rec, bonus } = view;
+  const bonusMuscles = [...new Set(bonus.map((b) => MUSCLE_LABEL[b.muscle]))].join(", ");
   const sets = plan.reduce((n, p) => n + p.sets, 0);
   const ups = plan.filter((p) => p.trend === "up");
   const news = plan.filter((p) => p.trend === "new").length;
@@ -55,7 +62,7 @@ export function Preview({ day }: { day: DayType }) {
         <button className="iconbtn" aria-label="Kembali" onClick={() => go("")}>
           <Icon name="back" />
         </button>
-        {day === rec.dayType && <span className="pill yellow">Saran Coach</span>}
+        {day === rec.dayType && !rec.rest && <span className="pill yellow">Saran Coach</span>}
       </div>
 
       <div className="row" style={{ alignItems: "flex-end" }}>
@@ -80,6 +87,16 @@ export function Preview({ day }: { day: DayType }) {
         <Switch on={short} onChange={setShort} label="Waktu mepet" />
       </div>
 
+      {bonus.length > 0 && (
+        <div className="card between">
+          <div>
+            <div className="bold strong">Set bonus +{bonus.length}</div>
+            <div className="small muted">Set mingguan masih kurang: {bonusMuscles}</div>
+          </div>
+          <Switch on={bonusOn} onChange={setBonusOn} label="Set bonus" />
+        </div>
+      )}
+
       <div className="card list">
         {plan.map((p, i) => {
           const ex = getExercise(p.exerciseId);
@@ -90,6 +107,7 @@ export function Preview({ day }: { day: DayType }) {
                 <div className="bold strong">{ex.name}</div>
                 <div className="small muted">
                   {p.sets} × {p.repMin}–{p.repMax} · {weightLabel(p.recommendedKg, ex)}
+                  {p.bonusSets ? ` · +${p.bonusSets} set bonus` : ""}
                 </div>
               </div>
               {p.trend === "up" && <span className="trend up"><Icon name="up" size={12} />naik</span>}
