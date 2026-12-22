@@ -36,6 +36,8 @@ export interface PlanItem {
   currentKg: number | null;
   reason: string;
   trend: "up" | "same" | "down" | "new";
+  /** How many of `sets` are bonus sets from the coach (plan 8.5). */
+  bonusSets?: number;
   skipped?: boolean;
   painStopped?: boolean;
 }

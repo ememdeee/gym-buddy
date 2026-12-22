@@ -23,6 +23,33 @@ export function dayHistory(sessions: Session[], logs: SetLog[]): DayHistoryItem[
     .map((s) => ({ dayType: s.dayType, at: new Date(s.startedAt) }));
 }
 
+/**
+ * Every session with at least one work set, with the sets that were really done. This is
+ * what the coach reasons with: skipped exercises and early stops count for what they were.
+ */
+export function trainingHistory(sessions: Session[], logs: SetLog[]): DayHistoryItem[] {
+  const bySession = new Map<string, SetLog[]>();
+  for (const l of logs) {
+    if (l.isWarmup || l.reps <= 0) continue;
+    const arr = bySession.get(l.sessionId);
+    if (arr) arr.push(l);
+    else bySession.set(l.sessionId, [l]);
+  }
+  const out: DayHistoryItem[] = [];
+  for (const s of sessions) {
+    const mine = bySession.get(s.id);
+    // A completed session without any logs (should not happen) counts as the normal recipe.
+    if (!mine && s.status !== "completed") continue;
+    out.push({
+      dayType: s.dayType,
+      at: new Date(s.startedAt),
+      valid: isValidSession(s, mine?.length ?? 0),
+      sets: mine?.map((l) => ({ exerciseId: l.exerciseId, rir: l.rir, pain: l.pain })),
+    });
+  }
+  return out;
+}
+
 /** Group work sets by exercise, one entry per session. */
 export function exerciseLogs(sessions: Session[], logs: SetLog[], excludeSessionId?: string): Map<string, ExerciseSessionLog[]> {
   const sessionDate = new Map(sessions.map((s) => [s.id, s.startedAt]));
