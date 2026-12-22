@@ -28,6 +28,24 @@ function withCursor(s: Session, patch: Partial<Cursor>, clear: (keyof Cursor)[] 
   return { ...s, currentStep: c };
 }
 
+/** Cursor and plan for opening item `idx`, picking up where it was left. */
+function enter(s: Session, idx: number): Session {
+  const from = s.plan[idx].resume;
+  const plan = s.plan.map((it, i) => {
+    if (i !== idx) return it;
+    const { resume: _, ...rest } = it;
+    return rest;
+  });
+  return { ...s, plan, currentStep: { ...s.currentStep, itemIdx: idx, setNo: from?.setNo ?? 1, warmupIdx: from?.warmupIdx ?? 0 } };
+}
+
+/** Remember how far the current item got, for when it is opened again. */
+function leave(s: Session): PlanItem {
+  const { setNo, warmupIdx } = s.currentStep;
+  const it = currentItem(s);
+  return setNo > 1 || warmupIdx > 0 ? { ...it, resume: { setNo, warmupIdx } } : it;
+}
+
 function withItem(s: Session, idx: number, patch: Partial<PlanItem>): Session {
   const plan = s.plan.map((it, i) => (i === idx ? { ...it, ...patch } : it));
   return { ...s, plan };
@@ -53,12 +71,7 @@ export function finishWorkSet(s: Session, now = Date.now()): Session {
 function afterItem(s: Session, now: number, restSec: number, note: string): { session: Session; done: boolean } {
   const next = nextItemIdx(s, s.currentStep.itemIdx);
   if (next < 0) return { session: s, done: true };
-  const moved = withCursor(s, {
-    itemIdx: next,
-    setNo: 1,
-    warmupIdx: 0,
-    transitionNote: note,
-  });
+  const moved = withCursor(enter(s, next), { transitionNote: note });
   if (restSec <= 0) return { session: withCursor(moved, { phase: "intro" }, ["restEndsAt", "restStartedAt"]), done: false };
   return {
     session: withCursor(moved, { phase: "rest", restStartedAt: now, restEndsAt: now + restSec * 1000, restTotalSec: restSec, restNext: "intro" }),
@@ -94,13 +107,59 @@ export function completeWarmupSet(s: Session, now: number): { session: Session; 
     restEndsAt: now + WARMUP_REST_SEC * 1000,
     restTotalSec: WARMUP_REST_SEC,
     restNext: "ready",
-    coachNote: "Pemanasan beres. Atur napas, set kerja berikutnya.",
+    coachNote: s.currentStep.warmupIdx + 1 < it.warmups.length ? "Satu pemanasan beres. Berikutnya sedikit lebih berat." : "Pemanasan beres. Atur napas, set kerja berikutnya.",
   });
   return { session, log };
 }
 
 export function skipWarmupSets(s: Session): Session {
   return withCursor(s, { warmupIdx: currentItem(s).warmups.length, phase: "ready" });
+}
+
+/** What the coach says after work set `setNo`, the last of `doneSets`. */
+function feedback(it: PlanItem, doneSets: NonNullable<PlanItem["doneSets"]>, setNo: number): Pick<Cursor, "coachNote" | "suggestion"> {
+  const ex = getExercise(it.exerciseId);
+  const { weightKg: kg, rir } = doneSets[doneSets.length - 1];
+  // Position in the exercise is setNo, also when an earlier set was skipped.
+  const advice = setNo < it.sets ? midSessionAdvice({ sets: doneSets, totalSets: doneSets.length + it.sets - setNo, repMin: it.repMin, repMax: it.repMax, ex }) : null;
+  const suggestion = advice && (advice.weightKg != null || advice.addRestSec) ? { weightKg: advice.weightKg ?? kg, text: advice.text, addRestSec: advice.addRestSec } : undefined;
+  let coachNote: string;
+  if (ex.minRir && rir === "0") coachNote = `${ex.name} jangan sampai habis ya, sisakan 1–2 rep biar aman.`;
+  else if (advice) coachNote = advice.text;
+  else if (rir === "0" && setNo < it.sets) coachNote = `Set tadi sampai habis. Tetap ${fmtKg(kg)} kg, tapi sisakan 1–2 rep biar set berikutnya kuat.`;
+  else coachNote = `Set tadi sisa ${rir === "1-2" ? "1–2" : rir} rep. Beban tetap ${fmtKg(kg)} kg.`;
+  return { coachNote, suggestion };
+}
+
+/** "Selesai" was tapped too early: back to the running set, the clock never stopped. */
+export function resumeWorkSet(s: Session): Session {
+  return withCursor(s, { phase: "running" }, ["workEndedAt"]);
+}
+
+/** Index of the item that `log` belongs to, or -1. */
+function itemOfLog(s: Session, log: SetLog): number {
+  const at = new Date(log.workEndedAt).getTime();
+  return s.plan.findIndex((it) => it.exerciseId === log.exerciseId && !!it.doneSets?.some((d) => d.endedAt === at));
+}
+
+/** Correct a set that was already saved. The coach answers again if it was the last one before this rest. */
+export function editSet(s: Session, log: SetLog, patch: { weightKg: number; reps: number; rir: Rir }): { session: Session; log: SetLog } {
+  const next: SetLog = { ...log, ...patch };
+  const idx = itemOfLog(s, log);
+  if (idx < 0) return { session: s, log: next };
+  const it = s.plan[idx];
+  const at = new Date(log.workEndedAt).getTime();
+  const doneSets = it.doneSets!.map((d) => (d.endedAt === at ? { ...d, ...patch } : d));
+  // The next set follows a corrected weight, unless another weight was already chosen for it.
+  const follow = it.currentKg === log.weightKg;
+  const item: PlanItem = { ...it, doneSets, ...(follow ? { currentKg: patch.weightKg } : {}) };
+  const session = withItem(s, idx, item);
+  const c = s.currentStep;
+  const resting = c.phase === "rest" && c.restNext === "ready" && idx === c.itemIdx && log.setIndex === c.setNo - 1;
+  if (!resting) return { session, log: next };
+  const { coachNote, suggestion } = feedback(item, doneSets, log.setIndex);
+  const open = suggestion && (suggestion.addRestSec || suggestion.weightKg !== item.currentKg) ? suggestion : undefined;
+  return { session: withCursor(session, { coachNote, suggestion: open }), log: next };
 }
 
 /** Save a work set. Returns the new session, the log, and whether the session is done. */
@@ -131,14 +190,7 @@ export function saveWorkSet(s: Session, reps: number, rir: Rir, now: number): { 
   const startedAt = s.currentStep.workStartedAt ?? now;
   const lastEnd = before[before.length - 1]?.endedAt;
   const doneSets = [...before, { weightKg: kg, reps, rir, restSec: lastEnd != null ? Math.max(0, (startedAt - lastEnd) / 1000) : null, endedAt: s.currentStep.workEndedAt ?? now }];
-  // Position in the exercise is setNo, also when an earlier set was skipped.
-  const advice = setNo < it.sets ? midSessionAdvice({ sets: doneSets, totalSets: doneSets.length + it.sets - setNo, repMin: it.repMin, repMax: it.repMax, ex }) : null;
-  const suggestion = advice && (advice.weightKg != null || advice.addRestSec) ? { weightKg: advice.weightKg ?? kg, text: advice.text, addRestSec: advice.addRestSec } : undefined;
-  let coachNote: string;
-  if (ex.minRir && rir === "0") coachNote = `${ex.name} jangan sampai habis ya, sisakan 1–2 rep biar aman.`;
-  else if (advice) coachNote = advice.text;
-  else if (rir === "0" && setNo < it.sets) coachNote = `Set tadi sampai habis. Tetap ${fmtKg(kg)} kg, tapi sisakan 1–2 rep biar set berikutnya kuat.`;
-  else coachNote = `Set tadi sisa ${rir === "1-2" ? "1–2" : rir} rep. Beban tetap ${fmtKg(kg)} kg.`;
+  const { coachNote, suggestion } = feedback(it, doneSets, setNo);
 
   const logged = withItem(s, s.currentStep.itemIdx, { doneSets });
   if (setNo < it.sets) {
@@ -205,6 +257,13 @@ export function swapExercise(s: Session, altId: string, states: StateMap, now: D
   const idx = s.currentStep.itemIdx;
   const it = s.plan[idx];
   const base = routineBase(s, it);
+  const before = s.currentStep.setNo - 1;
+  if (before > 0) {
+    // Came back to a half-done exercise: keep its sets as their own slot, the alternative does the rest.
+    const alt = makePlanItem(altId, { ...base, sets: sets ?? Math.max(1, it.sets - before) }, states, now);
+    const plan = [...s.plan.slice(0, idx), { ...it, sets: before }, alt, ...s.plan.slice(idx + 1)];
+    return { ...s, plan, currentStep: { ...s.currentStep, itemIdx: idx + 1, setNo: 1, warmupIdx: 0, phase: "intro" } };
+  }
   const item = makePlanItem(altId, { ...base, sets: sets ?? it.sets }, states, now);
   const plan = s.plan.map((p, i) => (i === idx ? item : p));
   return { ...s, plan, currentStep: { ...s.currentStep, setNo: 1, warmupIdx: 0, phase: "intro" } };
@@ -213,9 +272,52 @@ export function swapExercise(s: Session, altId: string, states: StateMap, now: D
 export function skipCurrentExercise(s: Session, now: number): { session: Session; done: boolean } {
   const idx = s.currentStep.itemIdx;
   const ex = getExercise(s.plan[idx].exerciseId);
-  const marked = withItem(s, idx, { skipped: true });
+  const marked = withItem(s, idx, { ...leave(s), skipped: true });
   const r = afterItem(marked, now, 0, `${ex.name} dilewati.`);
   return r;
+}
+
+/** Where an exercise stands. Everything before the current item is over, so the order of the plan is the order of the day. */
+export type ItemStatus = "done" | "skipped" | "now" | "later";
+
+export function itemStatus(s: Session, idx: number): ItemStatus {
+  const it = s.plan[idx];
+  if (it.skipped) return "skipped";
+  return idx < s.currentStep.itemIdx ? "done" : idx === s.currentStep.itemIdx ? "now" : "later";
+}
+
+/** Not in the middle of a set, and the exercise is waiting or was only skipped (not stopped for pain). */
+export function canJump(s: Session, idx: number): boolean {
+  const p = s.currentStep.phase;
+  if (p === "running" || p === "log" || p === "summary" || !s.plan[idx]) return false;
+  const status = itemStatus(s, idx);
+  return status === "later" || (status === "skipped" && !s.plan[idx].painStopped);
+}
+
+/**
+ * Do exercise `idx` now. It moves to the current place in the plan, and the current one waits
+ * right after it with its sets kept. A rest that is running keeps running.
+ */
+export function jumpTo(s: Session, idx: number): Session {
+  if (!canJump(s, idx)) return s;
+  const cur = s.currentStep.itemIdx;
+  const left = getExercise(currentItem(s).exerciseId).name;
+  const { skipped: _, ...target } = s.plan[idx];
+  const waiting = s.plan.map((it, i) => (i === cur && !it.skipped ? leave(s) : it));
+  const plan = waiting.filter((_it, i) => i !== idx);
+  const at = idx < cur ? cur - 1 : cur;
+  plan.splice(at, 0, target);
+  const opened = enter({ ...s, plan }, at);
+  const phase = s.currentStep.phase;
+  const patch: Partial<Cursor> = phase === "warmup" ? {} : phase === "rest" ? { restNext: "intro" } : { phase: "intro" };
+  if (phase !== "warmup") patch.transitionNote = `${left} nanti, sesudah ini.`;
+  return withCursor(opened, patch, ["suggestion", "coachNote", "alertAt"]);
+}
+
+/** "Nanti dulu": the machine is busy, so do the next exercise first. null when nothing else is waiting. */
+export function deferTarget(s: Session): number | null {
+  const next = nextItemIdx(s, s.currentStep.itemIdx);
+  return next >= 0 && canJump(s, next) ? next : null;
 }
 
 /** "Sakit / nyeri" (plan 10.4). */
@@ -281,5 +383,7 @@ export function plannedWorkSets(s: Session): number {
 export function completedWorkSetsBefore(s: Session): number {
   let n = 0;
   for (let i = 0; i < s.currentStep.itemIdx; i++) if (!s.plan[i].skipped) n += s.plan[i].sets;
+  // Sets of an exercise that was started and put off.
+  for (let i = s.currentStep.itemIdx + 1; i < s.plan.length; i++) if (!s.plan[i].skipped) n += (s.plan[i].resume?.setNo ?? 1) - 1;
   return n + (s.currentStep.setNo - 1);
 }

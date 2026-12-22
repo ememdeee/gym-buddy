@@ -26,7 +26,7 @@ export function SessionScreen({ id }: { id: string }) {
   const [s, setS] = useState<Session | null | undefined>(undefined);
   const [states, setStates] = useState<StateMap>({});
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "end" | "pain" | "swap">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "end" | "pain" | "swap" | "list" | "edit">(null);
   const busy = useRef(false);
   const unlocked = useRef(false);
   const now = useNow(250);
@@ -64,7 +64,7 @@ export function SessionScreen({ id }: { id: string }) {
 
   const commit = useCallback(async (next: Session, log?: SetLog | null, done?: boolean) => {
     setS(next);
-    if (log) setMine((m) => [...m, log]);
+    if (log) setMine((m) => [...m.filter((x) => x.id !== log.id), log]);
     await db.transaction("rw", db.sessions, db.setLogs, async () => {
       if (log) await db.setLogs.put(log);
       await db.sessions.put(next);
@@ -175,6 +175,15 @@ export function SessionScreen({ id }: { id: string }) {
     }
     void commit(next);
   };
+  const jump = (idx: number) =>
+    act(async () => {
+      setSheet(null);
+      window.scrollTo(0, 0);
+      await commit(E.jumpTo(s, idx));
+    });
+  const later = E.deferTarget(s);
+  // The set that can still be corrected from here: the last one, if it belongs to this moment.
+  const fixable = last && !last.log.pain && (last.log.exerciseId === it.exerciseId || (phase === "rest" && s.currentStep.restNext === "intro")) ? last.log : null;
   const skipExercise = async () => {
     const r = E.skipCurrentExercise(s, Date.now());
     if (!r.done) changePlan("skip", r.session);
@@ -187,9 +196,10 @@ export function SessionScreen({ id }: { id: string }) {
         <button className="iconbtn" aria-label="Menu sesi" onClick={() => setSheet("menu")}>
           <Icon name="more" />
         </button>
-        <div className="small bold muted">
+        <button className="linkbtn row" style={{ gap: 4 }} onClick={() => setSheet("list")} aria-haspopup="dialog">
           {phase === "warmup" ? DAY_TITLE[s.dayType] : `Latihan ${s.currentStep.itemIdx + 1} dari ${totalItems}`}
-        </div>
+          <Icon name="chevDown" size={16} />
+        </button>
         <button className="linkbtn" onClick={() => setSheet("end")}>Akhiri</button>
       </div>
       <Progress value={progress} />
@@ -228,6 +238,7 @@ export function SessionScreen({ id }: { id: string }) {
         onReady={() => act(() => commit(E.startSet(s, Date.now())))}
         onSwap={() => setSheet("swap")}
         onSkip={() => act(skipExercise)}
+        onLater={later == null ? undefined : () => void jump(later)}
       />
     );
   } else if (phase === "ready") {
@@ -260,14 +271,21 @@ export function SessionScreen({ id }: { id: string }) {
             {repHint(st, it, s.currentStep.setNo).goal && <div className="small bold strong center">{repHint(st, it, s.currentStep.setNo).goal}</div>}
           </div>
         )}
+        {!w && fixable && (
+          <div className="card" style={{ padding: "10px 16px" }}>
+            <LastSet log={fixable} onEdit={() => setSheet("edit")} />
+          </div>
+        )}
         <div className="grow" />
         {w && (
           <button className="btn ghost" onClick={() => act(() => commit(E.skipWarmupSets(s)))}>Lewati pemanasan</button>
         )}
-        <button className="btn primary block" disabled={!w && it.currentKg == null} onClick={() => act(() => commit(E.startSet(s, Date.now())))}>
-          <Icon name="play" size={20} fill="#fff" stroke="#fff" />
-          Mulai
-        </button>
+        <div className="stick">
+          <button className="btn primary block" disabled={!w && it.currentKg == null} onClick={() => act(() => commit(E.startSet(s, Date.now())))}>
+            <Icon name="play" size={20} fill="#fff" stroke="#fff" />
+            Mulai
+          </button>
+        </div>
       </>
     );
   } else if (phase === "running" || phase === "log") {
@@ -292,7 +310,7 @@ export function SessionScreen({ id }: { id: string }) {
           <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${it.repMax}`} rep</div>
         </div>
         <div className="grow" />
-        <div className="row">
+        <div className="row stick">
           <button className="btn danger" onClick={() => setSheet("pain")}>
             <Icon name="alert" size={18} />
             Sakit / nyeri
@@ -325,6 +343,7 @@ export function SessionScreen({ id }: { id: string }) {
               })
             }
             onPain={() => setSheet("pain")}
+            onResume={() => act(() => commit(E.resumeWorkSet(s)))}
             onSave={(reps, rir) =>
               act(async () => {
                 const r = E.saveWorkSet(s, reps, rir, Date.now());
@@ -343,50 +362,55 @@ export function SessionScreen({ id }: { id: string }) {
     const toIntro = s.currentStep.restNext === "intro";
     const nextEx = getExercise(E.currentItem(s).exerciseId);
     const sug = s.currentStep.suggestion;
+    const nextHint = toIntro ? `${it.sets - s.currentStep.setNo + 1} set × ${it.repMin}–${it.repMax} rep · ${weightLabel(it.currentKg, nextEx)}` : warm ? null : repHint(st, it, s.currentStep.setNo).goal;
     body = (
       <>
-        <div className="col" style={{ gap: 4 }}>
-          <div className="title center">Istirahat</div>
-          {says}
-        </div>
-        <TimerRing fraction={left / total}>
+        {says}
+        <TimerRing fraction={left / total} size={sug ? 150 : 200}>
           <div className="time">{fmtClock(left)}</div>
-          <div className="small bold muted">dari {fmtClock(total)}</div>
+          <div className="small bold muted">Istirahat</div>
         </TimerRing>
-        <div className="row">
-          <button className="btn white grow" onClick={() => { note("restLess"); void commit(E.adjustRest(s, -15, Date.now())); }}>−15 dtk</button>
-          <button className="btn white grow" onClick={() => { note("restMore"); void commit(E.adjustRest(s, 15, Date.now())); }}>+15 dtk</button>
-          <button className="btn grow" onClick={() => act(() => { note("restSkip"); return commit(E.endRest(s, Date.now(), false)); })}>Lewati</button>
-        </div>
-        <div className="card row">
-          <div className="grow">
-            <div className="label">Berikutnya</div>
-            <div className="bold strong">
-              {toIntro
-                ? nextEx.name
-                : warm
-                  ? `Pemanasan ${s.currentStep.warmupIdx + 1} · ${weightLabel(it.warmups[s.currentStep.warmupIdx].weightKg, ex)}`
-                  : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${it.repMax} rep`}
-            </div>
-          </div>
-        </div>
         {sug ? (
-          <div className="card tip col">
-            <div className="bold strong">{sug.text}</div>
+          <div className="card tip col" style={{ padding: 14 }}>
+            <div className="small bold strong">{sug.text}</div>
             <div className="row">
               <button className="btn sm yellow grow" style={{ boxShadow: "none", marginBottom: 0 }} onClick={() => onWeight(E.applySuggestion(s, Date.now()))}>{sug.addRestSec ? "Tambah 1 menit" : `Pakai ${fmtKg(sug.weightKg)} kg`}</button>
               <button className="btn sm white grow" onClick={() => void commit(E.dismissSuggestion(s))}>{sug.addRestSec ? "Nggak usah" : `Tetap ${fmtKg(it.currentKg ?? 0)} kg`}</button>
             </div>
           </div>
         ) : (
-          s.currentStep.coachNote && <div className="card tip small bold strong">{s.currentStep.coachNote}</div>
+          s.currentStep.coachNote && <div className="card tip small bold strong center" style={{ padding: 12 }}>{s.currentStep.coachNote}</div>
         )}
+        <div className="card col" style={{ padding: "10px 16px" }}>
+          {fixable && <LastSet log={fixable} onEdit={() => setSheet("edit")} />}
+          <div className="row">
+            <div className="grow">
+              <div className="label">Berikutnya</div>
+              <div className="bold strong">
+                {toIntro
+                  ? nextEx.name
+                  : warm
+                    ? `Pemanasan ${s.currentStep.warmupIdx + 1} · ${weightLabel(it.warmups[s.currentStep.warmupIdx].weightKg, ex)}`
+                    : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${it.repMax} rep`}
+              </div>
+              {nextHint && !sug && <div className="small bold muted">{nextHint}</div>}
+            </div>
+          </div>
+        </div>
+        <div style={{ height: 60, flex: "none" }} />
+        <div className="actionbar">
+          <div className="row">
+            <button className="btn white grow" onClick={() => { note("restLess"); void commit(E.adjustRest(s, -15, Date.now())); }}>−15 dtk</button>
+            <button className="btn white grow" onClick={() => { note("restMore"); void commit(E.adjustRest(s, 15, Date.now())); }}>+15 dtk</button>
+            <button className="btn dark grow" onClick={() => act(() => { note("restSkip"); return commit(E.endRest(s, Date.now(), false)); })}>Lewati</button>
+          </div>
+        </div>
       </>
     );
   }
 
   return (
-    <main className="screen session" onPointerDown={onAnyTap}>
+    <main className="screen session" style={phase === "rest" ? { gap: 12 } : undefined} onPointerDown={onAnyTap}>
       {header}
       {body}
 
@@ -472,6 +496,22 @@ export function SessionScreen({ id }: { id: string }) {
         />
       )}
 
+      {sheet === "list" && <ListSheet s={s} onClose={() => setSheet(null)} onJump={jump} />}
+
+      {sheet === "edit" && last && (
+        <EditSheet
+          log={last.log}
+          onClose={() => setSheet(null)}
+          onSave={(patch) =>
+            act(async () => {
+              setSheet(null);
+              const r = E.editSet(s, last.log, patch);
+              await commit(r.session, r.log);
+            })
+          }
+        />
+      )}
+
       {sheet === "swap" && (
         <SwapSheet
           s={s}
@@ -503,12 +543,14 @@ function unitOf(ex: ReturnType<typeof getExercise>) {
   return ex.weightMode === "perHand" ? "kg per tangan" : "kg";
 }
 
-function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip }: { s: Session; buddy: BuddyState; changed: boolean; bump: { n: number; react: BuddyReaction }; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void }) {
+function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip, onLater }: { s: Session; buddy: BuddyState; changed: boolean; bump: { n: number; react: BuddyReaction }; onWeight: (kg: number | null) => void; onReady: () => void; onSwap: () => void; onSkip: () => void; onLater?: () => void }) {
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const muscles = ex.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(", ");
   const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} proper form`)}`;
   const firstTime = it.trend === "new";
+  const { setNo, warmupIdx } = s.currentStep;
+  const warmups = it.warmups.slice(warmupIdx);
   return (
     <>
       {(s.currentStep.transitionNote || changed) && (
@@ -521,18 +563,41 @@ function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip 
         </div>
       )}
       <div className="card col">
-        <div className="between" style={{ alignItems: "flex-start" }}>
-          <div>
-            <div className="title" style={{ fontSize: 22 }}>{ex.name}</div>
-            <div className="small bold muted">{it.sets} set × {it.repMin}–{it.repMax} rep · {muscles}</div>
+        <div>
+          <div className="title" style={{ fontSize: 22 }}>{ex.name}</div>
+          <div className="small bold muted">
+            {setNo > 1 ? `Lanjut set ${setNo} dari ${it.sets}` : `${it.sets} set`} × {it.repMin}–{it.repMax} rep · {muscles}
           </div>
+        </div>
+        <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={onWeight} />
+        {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
+        <div className="card tip small bold strong row" style={{ padding: 12 }}>
+          <Buddy mood="idle" size={44} react={bump.n ? bump.react : undefined} reactKey={bump.n || undefined} />
+          <span>{firstTime ? `Latihan baru! Pakai beban yang terasa pas buat ${it.repMin}–${it.repMax} rep, nanti aku yang hitung selanjutnya.` : it.reason}</span>
+        </div>
+        {warmups.length > 0 && (
+          <div className="small">
+            <b>Pemanasan dulu:</b> {warmups.map((w) => `${fmtKg(w.weightKg)} kg × ${w.reps}`).join(", ")}
+          </div>
+        )}
+        {firstTime && setNo === 1 && ex.category === "compound" && <div className="small">Belum ada beban kerja, jadi pemanasan ringan sendiri dulu ya.</div>}
+      </div>
+
+      <div className="col" style={{ gap: 6 }}>
+        <div className="label">Alatnya lagi dipakai?</div>
+        <div className="row" style={{ gap: 8 }}>
+          {onLater && <button className="btn sm white grow" onClick={onLater}>Nanti dulu</button>}
           {it.alternatives.length > 0 && (
-            <button className="btn sm white" onClick={onSwap}>
+            <button className="btn sm white grow" onClick={onSwap}>
               <Icon name="swap" size={16} />
               Ganti
             </button>
           )}
+          <button className="btn sm white grow" onClick={onSkip}>Lewati</button>
         </div>
+      </div>
+
+      <div className="card col">
         <div className="small">{ex.description}</div>
         <a className="row small bold" href={video} target="_blank" rel="noreferrer" style={{ color: "var(--strong)" }}>
           <Icon name="video" size={18} />
@@ -540,24 +605,19 @@ function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip 
         </a>
       </div>
 
-      <div className="card col">
-        <div className="label">{firstTime ? "Beban yang kamu pakai" : "Beban rekomendasi"}</div>
-        <WeightStepper value={it.currentKg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={onWeight} />
-        {weightHint(it.currentKg, ex) && <div className="tiny muted bold center">{weightHint(it.currentKg, ex)}</div>}
-        <div className="card tip small bold strong row" style={{ padding: 12 }}>
-          <Buddy mood="idle" size={44} react={bump.n ? bump.react : undefined} reactKey={bump.n || undefined} />
-          <span>{firstTime ? `Latihan baru! Pakai beban yang terasa pas buat ${it.repMin}–${it.repMax} rep, nanti aku yang hitung selanjutnya.` : it.reason}</span>
-        </div>
-      </div>
-
-      {it.warmups.length > 0 && (
-        <div className="card small">
-          <b>Pemanasan dulu:</b> {it.warmups.map((w) => `${fmtKg(w.weightKg)} kg × ${w.reps}`).join(", ")}. Tidak dihitung untuk progres.
+      {ex.safetyNotes && (
+        <div className="card tip col small" style={{ gap: 6 }}>
+          <div className="row bold strong"><Icon name="shield" size={18} /> Latihan sendirian</div>
+          {ex.safetyNotes.map((n) => <div key={n}>{n}</div>)}
+          {ex.minRir && <div>Untuk latihan ini, sisakan minimal 1–2 rep. Jangan sampai gagal total.</div>}
         </div>
       )}
-      {firstTime && ex.category === "compound" && <div className="card small">Belum ada beban kerja, jadi pemanasan ringan sendiri dulu ya.</div>}
 
-      <div className="card col" style={{ gap: 8 }}>
+      <details className="card fold" open={firstTime}>
+        <summary>
+          Cara dan kesalahan umum
+          <Icon name="chevDown" size={20} />
+        </summary>
         {ex.cues.map((c) => (
           <div className="row small" key={c} style={{ alignItems: "flex-start" }}>
             <span className="pill grey" style={{ padding: "2px 7px" }}>✓</span>
@@ -570,28 +630,19 @@ function IntroView({ s, buddy, changed, bump, onWeight, onReady, onSwap, onSkip 
             <span>Jangan: {c.charAt(0).toLowerCase() + c.slice(1)}</span>
           </div>
         ))}
-      </div>
+      </details>
 
-      {ex.safetyNotes && (
-        <div className="card tip col small" style={{ gap: 6 }}>
-          <div className="row bold strong"><Icon name="shield" size={18} /> Latihan sendirian</div>
-          {ex.safetyNotes.map((n) => <div key={n}>{n}</div>)}
-          {ex.minRir && <div>Untuk latihan ini, sisakan minimal 1–2 rep. Jangan sampai gagal total.</div>}
-        </div>
-      )}
-
-      <button className="btn ghost" onClick={onSkip}>Lewati latihan ini</button>
       <div style={{ height: 70 }} />
       <div className="actionbar">
         <button className="btn primary block" disabled={it.currentKg == null} onClick={onReady}>
-          {it.currentKg == null ? "Isi beban dulu" : it.warmups.length > 0 ? "Siap, mulai pemanasan" : "Siap"}
+          {it.currentKg == null ? "Isi beban dulu" : warmups.length > 0 ? "Siap, mulai pemanasan" : "Siap"}
         </button>
       </div>
     </>
   );
 }
 
-function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain }: { s: Session; elapsedSec: number; hint: ReturnType<typeof repHint>; onSave: (reps: number, rir: Rir) => void; onSkipSet: () => void; onPain: () => void }) {
+function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain, onResume }: { s: Session; elapsedSec: number; hint: ReturnType<typeof repHint>; onSave: (reps: number, rir: Rir) => void; onSkipSet: () => void; onPain: () => void; onResume: () => void }) {
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const [reps, setReps] = useState(hint.reps);
@@ -622,14 +673,7 @@ function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain }: { s: Sessi
       </div>
       <div className="col">
         <div className="h2 center">Masih kuat berapa rep lagi?</div>
-        <div className="seg">
-          {([["0", "habis"], ["1-2", "pas"], ["3+", "masih ringan"]] as [Rir, string][]).map(([v, sub]) => (
-            <button key={v} className={rir === v ? "on" : ""} onClick={() => setRir(v)} aria-pressed={rir === v}>
-              <span className="big">{v === "1-2" ? "1–2" : v}</span>
-              <span className="s">{sub}</span>
-            </button>
-          ))}
-        </div>
+        <RirPicker value={rir} onChange={setRir} />
       </div>
       {reps <= 0 ? (
         <button className="btn primary block" onClick={onSkipSet}>0 rep, lewati set ini</button>
@@ -638,10 +682,101 @@ function LogSheet({ s, elapsedSec, hint, onSave, onSkipSet, onPain }: { s: Sessi
           {rir == null ? "Pilih sisa rep dulu" : "Simpan & Istirahat"}
         </button>
       )}
-      <button className="btn ghost" onClick={onPain}>
-        <Icon name="alert" size={18} />
-        Sakit / nyeri
+      <div className="row">
+        <button className="btn ghost grow" onClick={onResume}>Belum selesai</button>
+        <button className="btn ghost grow" onClick={onPain}>
+          <Icon name="alert" size={18} />
+          Sakit / nyeri
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function RirPicker({ value, onChange }: { value: Rir | null; onChange: (v: Rir) => void }) {
+  return (
+    <div className="seg">
+      {([["0", "habis"], ["1-2", "pas"], ["3+", "masih ringan"]] as [Rir, string][]).map(([v, sub]) => (
+        <button key={v} className={value === v ? "on" : ""} onClick={() => onChange(v)} aria-pressed={value === v}>
+          <span className="big">{v === "1-2" ? "1–2" : v}</span>
+          <span className="s">{sub}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LastSet({ log, onEdit }: { log: SetLog; onEdit: () => void }) {
+  return (
+    <div className="between">
+      <div>
+        <div className="label">Set tadi{log.rir && ` · sisa ${log.rir === "1-2" ? "1–2" : log.rir} rep`}</div>
+        <div className="bold strong">
+          {weightLabel(log.weightKg, getExercise(log.exerciseId))} × {log.reps} rep
+        </div>
+      </div>
+      <button className="btn sm white" onClick={onEdit} aria-label="Ubah set tadi">
+        <Icon name="edit" size={16} />
+        Ubah
       </button>
+    </div>
+  );
+}
+
+/** Correct the set that was just saved. */
+function EditSheet({ log, onClose, onSave }: { log: SetLog; onClose: () => void; onSave: (patch: { weightKg: number; reps: number; rir: Rir }) => void }) {
+  const ex = getExercise(log.exerciseId);
+  const [kg, setKg] = useState<number | null>(log.weightKg);
+  const [reps, setReps] = useState(log.reps);
+  const [rir, setRir] = useState<Rir | null>(log.rir);
+  return (
+    <Sheet onClose={onClose}>
+      <div className="center">
+        <div className="title">Ubah set {log.setIndex}</div>
+        <div className="small bold muted">{ex.name}</div>
+      </div>
+      <WeightStepper value={kg} step={ex.weightIncrementKg} placeholder={ex.placeholder} unit={unitOf(ex)} onChange={setKg} />
+      <RepStepper value={reps} onChange={(v) => setReps(Math.max(1, v))} />
+      <div className="col">
+        <div className="h2 center">Masih kuat berapa rep lagi?</div>
+        <RirPicker value={rir} onChange={setRir} />
+      </div>
+      <button className="btn primary block" disabled={kg == null || rir == null} onClick={() => kg != null && rir && onSave({ weightKg: kg, reps, rir })}>Simpan perubahan</button>
+      <button className="btn ghost" onClick={onClose}>Batal</button>
+    </Sheet>
+  );
+}
+
+/** The whole session at a glance. Tap an exercise that is still waiting to do it now. */
+function ListSheet({ s, onClose, onJump }: { s: Session; onClose: () => void; onJump: (idx: number) => void }) {
+  const inSet = s.currentStep.phase === "running" || s.currentStep.phase === "log";
+  return (
+    <Sheet onClose={onClose}>
+      <div>
+        <div className="h2">Daftar latihan</div>
+        <div className="small muted">{inSet ? "Selesaikan set ini dulu kalau mau pindah latihan." : "Ketuk latihan yang mau dikerjakan sekarang. Set yang sudah dicatat tetap aman."}</div>
+      </div>
+      <div className="list">
+        {s.plan.map((it, i) => {
+          const ex = getExercise(it.exerciseId);
+          const status = E.itemStatus(s, i);
+          const open = E.canJump(s, i);
+          const done = it.doneSets?.filter((d) => d.reps > 0) ?? [];
+          const label = it.painStopped ? "dihentikan" : status === "now" ? "sekarang" : status === "skipped" ? "dilewati" : null;
+          return (
+            <button key={`${it.exerciseId}-${i}`} className="item plain" disabled={!open} aria-current={status === "now" ? "step" : undefined} onClick={() => onJump(i)}>
+              <span className={`num ${status === "now" ? "now" : ""}`}>{status === "done" && !it.painStopped ? <Icon name="check" size={16} /> : i + 1}</span>
+              <span className="grow">
+                <span className="bold strong" style={{ display: "block" }}>{ex.name}</span>
+                <span className="small muted">{done.length ? `${done.length} dari ${it.sets} set · ${done.map((d) => d.reps).join(", ")} rep` : `${it.sets} set · ${weightLabel(it.currentKg, ex)}`}</span>
+              </span>
+              {label && <span className={`trend ${status === "now" ? "up" : ""}`}>{label}</span>}
+              {open && <Icon name="chev" size={18} />}
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn block white" onClick={onClose}>Tutup</button>
     </Sheet>
   );
 }
@@ -709,8 +844,11 @@ export function SummaryView({ s, onDone, fromHistory }: { s: Session; onDone: ()
   const records = sum?.prs.length ?? 0;
   const say = pain ? (done ? "doneCare" : "endedCare") : !done ? "ended" : records ? "doneRecord" : "done";
   const party = done && !pain;
+  const rank = { up: 0, down: 1, same: 2 };
+  // Sessions from before this list existed only know the increases.
+  const next = sum ? [...(sum.next ?? sum.increases.map((p) => ({ ...p, trend: "up" as const, reason: "" })))].sort((a, b) => rank[a.trend] - rank[b.trend]) : [];
   return (
-    <main className="screen session">
+    <main className={`screen ${fromHistory ? "" : "session withbar"}`}>
       <div className="col center" style={{ alignItems: "center", gap: 6, marginTop: 10 }}>
         <BuddySays
           layout="stack"
@@ -744,15 +882,22 @@ export function SummaryView({ s, onDone, fromHistory }: { s: Session; onDone: ()
               ))}
             </div>
           )}
-          {sum.increases.length > 0 && (
+          {next.length > 0 && (
             <div className="card col" style={{ gap: 6 }}>
               <div className="h2">Untuk sesi berikutnya</div>
-              {sum.increases.map((p) => (
-                <div key={p.exerciseId} className="between small">
-                  <span className="bold strong">{getExercise(p.exerciseId).name}</span>
-                  <span className="bold tabnum">{fmtKg(p.fromKg)} → {fmtKg(p.toKg)} kg</span>
-                </div>
-              ))}
+              <div className="list">
+                {next.map((p) => (
+                  <div key={p.exerciseId} className="item" style={{ display: "block", padding: "10px 0" }}>
+                    <div className="between small">
+                      <span className="bold strong">{getExercise(p.exerciseId).name}</span>
+                      <span className={`trend tabnum ${p.trend === "up" ? "up" : ""}`} style={{ flex: "none" }}>
+                        {p.trend === "same" ? `tetap ${fmtKg(p.toKg)} kg` : <><Icon name={p.toKg > p.fromKg ? "up" : "down"} size={12} />{fmtKg(p.fromKg)} → {fmtKg(p.toKg)} kg</>}
+                      </span>
+                    </div>
+                    {p.reason && <div className="tiny muted">{p.reason}</div>}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </>
@@ -761,15 +906,17 @@ export function SummaryView({ s, onDone, fromHistory }: { s: Session; onDone: ()
         <div className="label">Catatan (opsional)</div>
         <textarea className="field" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={save} placeholder="Misal: bahu agak pegal, tidur kurang" />
       </div>
-      <button
-        className="btn primary block"
-        onClick={async () => {
-          await save();
-          onDone();
-        }}
-      >
-        {fromHistory ? "Tutup" : "Selesai"}
-      </button>
+      <div className={fromHistory ? undefined : "actionbar"}>
+        <button
+          className="btn primary block"
+          onClick={async () => {
+            await save();
+            onDone();
+          }}
+        >
+          {fromHistory ? "Tutup" : "Selesai"}
+        </button>
+      </div>
     </main>
   );
 }

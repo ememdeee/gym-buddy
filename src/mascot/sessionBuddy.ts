@@ -151,11 +151,13 @@ export function sessionBuddy(a: {
           })()
         : {};
       if (since < RESULT_MS) {
-        if (fresh) return { ...RESULT[last!.result], key: `${key}-set`, ctx: lastCtx };
+        if (fresh) return { ...RESULT[last!.result], key: `${key}-set-${last!.log.weightKg}x${last!.log.reps}`, ctx: lastCtx };
         if (c.warmupIdx > 0 && !toIntro) return { mood: "wave", say: "warmupSetDone", key: `${key}-w`, ctx, react: "nod" };
       }
       if (toIntro && fresh) {
-        if (since < RESULT_MS + 12_000) return { mood: "wave", say: "exerciseDone", key: `${key}-done`, ctx: lastCtx, react: "boing" };
+        // Put off halfway ("Nanti dulu")? Then it is not finished, so do not say so.
+        const waiting = s.plan.some((p, i) => i > c.itemIdx && p.exerciseId === last!.log.exerciseId && !p.skipped);
+        if (since < RESULT_MS + 12_000 && !waiting) return { mood: "wave", say: "exerciseDone", key: `${key}-done`, ctx: lastCtx, react: "boing" };
         if (since < 60_000 && last) return { mood: "rest", say: "restNext", key: `${key}-next`, ctx: { ex: lastCtx.ex, next: shortName(ex) } };
       }
       const slot = Math.floor(since / 45_000);

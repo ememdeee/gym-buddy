@@ -44,6 +44,8 @@ export interface PlanItem {
   bonusSets?: number;
   /** Work sets done today, for the coach's advice between sets. */
   doneSets?: { weightKg: number; reps: number; rir: Rir | null; restSec: number | null; endedAt: number }[];
+  /** Put off halfway: the cursor to continue from. */
+  resume?: { setNo: number; warmupIdx: number };
   skipped?: boolean;
   painStopped?: boolean;
 }
@@ -84,6 +86,8 @@ export interface SessionSummary {
   setsPlanned: number;
   prs: { exerciseId: string; weightKg: number; reps: number }[];
   increases: { exerciseId: string; fromKg: number; toKg: number }[];
+  /** Every exercise done, with the coach's plan for next time. Missing in older sessions. */
+  next?: { exerciseId: string; fromKg: number; toKg: number; trend: "up" | "same" | "down"; reason: string }[];
 }
 
 export interface Session {

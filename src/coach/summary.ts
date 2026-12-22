@@ -1,6 +1,6 @@
 import { EXERCISES } from "../data/exercises";
 import type { Session, SessionSummary, SetLog } from "../db/types";
-import { belowBar, e1rm } from "./progression";
+import { belowBar, e1rm, trendOf } from "./progression";
 import type { StateMap } from "./plan";
 
 export function buildSummary(session: Session, sessionLogs: SetLog[], before: StateMap, after: StateMap, endedAt: Date): SessionSummary {
@@ -10,6 +10,7 @@ export function buildSummary(session: Session, sessionLogs: SetLog[], before: St
 
   const prs: SessionSummary["prs"] = [];
   const increases: SessionSummary["increases"] = [];
+  const next: NonNullable<SessionSummary["next"]> = [];
   const ids = [...new Set(work.map((l) => l.exerciseId))];
   for (const id of ids) {
     const ex = EXERCISES[id];
@@ -27,8 +28,9 @@ export function buildSummary(session: Session, sessionLogs: SetLog[], before: St
     }
     const st = after[id];
     if (st) {
-      const up = ex.assisted ? st.nextWeightKg < st.workingWeightKg : st.nextWeightKg > st.workingWeightKg;
-      if (up) increases.push({ exerciseId: id, fromKg: st.workingWeightKg, toKg: st.nextWeightKg });
+      const trend = trendOf(st.nextWeightKg, st.workingWeightKg, ex);
+      next.push({ exerciseId: id, fromKg: st.workingWeightKg, toKg: st.nextWeightKg, trend, reason: st.reason });
+      if (trend === "up") increases.push({ exerciseId: id, fromKg: st.workingWeightKg, toKg: st.nextWeightKg });
     }
   }
 
@@ -39,5 +41,6 @@ export function buildSummary(session: Session, sessionLogs: SetLog[], before: St
     setsPlanned,
     prs,
     increases,
+    next,
   };
 }

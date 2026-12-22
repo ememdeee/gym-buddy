@@ -71,7 +71,8 @@ h1, h2, h3, p { margin: 0; }
 .btn.white { background: var(--card); border: 2px solid var(--border); }
 .btn.danger { background: #fff; border: 2px solid var(--border); color: var(--strong); }
 .btn.block { width: 100%; }
-.btn.sm { min-height: 40px; font-size: 14px; border-radius: 14px; padding: 0 14px; }
+.btn.dark { background: var(--accent); color: #fff; }
+.btn.sm { min-height: 44px; font-size: 14px; border-radius: 14px; padding: 0 14px; }
 
 .iconbtn { width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--card); display: inline-flex; align-items: center; justify-content: center; }
 
@@ -97,8 +98,8 @@ h1, h2, h3, p { margin: 0; }
 
 /* Tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card); border-top: 1px solid var(--border); padding: 8px 12px calc(var(--safe-bottom) + 8px); display: flex; justify-content: space-around; max-width: 520px; margin: 0 auto; }
-.tab { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: #9a9aa2; padding: 4px 16px; }
-.tab.active { color: var(--strong); }
+.tab { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: var(--sec); padding: 4px 16px; min-height: 48px; }
+.tab.active { color: var(--strong); font-weight: 900; }
 
 /* Lists */
 .list { display: flex; flex-direction: column; }
@@ -114,7 +115,7 @@ h1, h2, h3, p { margin: 0; }
 .stepper button:active { transform: scale(0.95); }
 .stepper .value { flex: 1; text-align: center; }
 .stepper input { width: 100%; text-align: center; font-size: 40px; font-weight: 900; color: var(--strong); background: transparent; border: 0; outline: none; font-variant-numeric: tabular-nums; padding: 0; }
-.stepper input::placeholder { color: #b8b8bf; font-size: 20px; font-weight: 800; }
+.stepper input::placeholder { color: #71717a; font-size: 20px; font-weight: 800; }
 .stepper .unit { font-size: 14px; font-weight: 800; color: var(--sec); }
 
 /* Segmented RIR */
@@ -129,7 +130,7 @@ h1, h2, h3, p { margin: 0; }
 .ring { position: relative; width: 250px; height: 250px; margin: 0 auto; }
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ring .inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.ring .time { font-size: 60px; font-weight: 900; color: var(--strong); font-variant-numeric: tabular-nums; line-height: 1; }
+.ring .time { font-size: 1em; font-weight: 900; color: var(--strong); font-variant-numeric: tabular-nums; line-height: 1; }
 
 /* Progress */
 .progress { height: 8px; border-radius: 999px; background: #e6e6e2; overflow: hidden; }
@@ -150,6 +151,7 @@ textarea.field { min-height: 80px; resize: vertical; }
 
 .switch { position: relative; width: 52px; height: 32px; border-radius: 999px; background: #dcdcd8; border: 0; flex: none; transition: background 0.15s; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform 0.15s; }
+.switch::before { content: ""; position: absolute; inset: -8px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(20px); }
 
@@ -181,7 +183,7 @@ table.sets th { font-size: 12px; color: var(--sec); font-weight: 800; }
 /* Bottom action bar: the main button is always on screen, no scrolling needed */
 .actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 520px; margin: 0 auto; padding: 14px 20px calc(var(--safe-bottom) + 14px); background: linear-gradient(to bottom, rgba(245, 245, 243, 0), var(--bg) 22%); display: flex; flex-direction: column; gap: 4px; }
 .screen.withbar { padding-bottom: calc(var(--safe-bottom) + 130px); }
-.linkbtn { border: 0; background: none; font-size: 13px; font-weight: 800; color: var(--sec); padding: 10px 4px; min-width: 44px; }
+.linkbtn { border: 0; background: none; font-size: 13px; font-weight: 800; color: var(--sec); padding: 10px 4px; min-width: 44px; min-height: 44px; }
 .toast.auto { animation: toastin 0.2s ease; }
 @keyframes toastin { from { transform: translateY(-12px); opacity: 0; } }
 
@@ -193,6 +195,18 @@ table.sets th { font-size: 12px; color: var(--sec); font-weight: 800; }
 
 /* Solid strip behind the iPhone status bar so content never scrolls under the clock */
 .app::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 30; }
+
+/* Session: exercise list and folded tips */
+.num.now { background: var(--yellow); }
+button.item:disabled { cursor: default; }
+.fold > * + * { margin-top: 8px; }
+.fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -10px 0; font-size: 14px; font-weight: 800; color: var(--strong); cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold[open] summary { margin-bottom: 0; }
+.fold[open] summary svg { transform: rotate(180deg); }
+
+/* The main button of a session screen stays in sight when the page is taller than the phone */
+.stick { position: sticky; bottom: 0; z-index: 5; margin-bottom: calc(-20px - var(--safe-bottom)); padding: 8px 0 calc(var(--safe-bottom) + 20px); background: linear-gradient(to bottom, rgba(245, 245, 243, 0), var(--bg) 14px); }
 
 /* Progress charts */
 .chart { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; outline: none; border-radius: 12px; -webkit-user-select: none; user-select: none; }
