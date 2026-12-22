@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "../src/db/db";
+import { db, getSettings, saveCheckin } from "../src/db/db";
 import { applyBackup, buildBackup, parseBackup } from "../src/db/backup";
 import type { Session, SetLog } from "../src/db/types";
 
@@ -23,7 +23,7 @@ const log: SetLog = {
 };
 
 beforeEach(async () => {
-  await Promise.all([db.sessions.clear(), db.setLogs.clear(), db.settings.clear()]);
+  await Promise.all([db.sessions.clear(), db.setLogs.clear(), db.settings.clear(), db.bodyCheckins.clear()]);
 });
 
 describe("export / import", () => {
@@ -76,5 +76,37 @@ describe("recipe change cleanup", () => {
     await cleanSwaps(new Set(Object.values(ROUTINES).flatMap((r) => r.items.map((i) => i.exerciseId))));
     expect((await getSettings()).exerciseSwaps).toEqual({ "chest-supported-row": "one-arm-dumbbell-row" });
     expect(ROUTINES.push.items[4].exerciseId).toBe("pec-deck");
+  });
+});
+
+describe("check-ins in a backup", () => {
+  it("survive export and import, both ways", async () => {
+    await saveCheckin("2026-12-14", { bodyweightKg: 70.5, sleep: "7-8", protein: null });
+    const text = JSON.stringify(await buildBackup());
+    for (const mode of ["replace", "merge"] as const) {
+      await db.bodyCheckins.clear();
+      await applyBackup(parseBackup(text).backup, mode);
+      expect(await db.bodyCheckins.toArray()).toEqual([expect.objectContaining({ id: "checkin-2026-12-14", bodyweightKg: 70.5, sleep: "7-8", protein: null })]);
+    }
+  });
+
+  it("keeps one row per week, and none when every answer is cleared", async () => {
+    await saveCheckin("2026-12-14", { bodyweightKg: 70, sleep: null, protein: null });
+    await saveCheckin("2026-12-14", { bodyweightKg: 71, sleep: null, protein: "some" });
+    expect(await db.bodyCheckins.count()).toBe(1);
+    await saveCheckin("2026-12-14", { bodyweightKg: null, sleep: null, protein: null });
+    expect(await db.bodyCheckins.count()).toBe(0);
+  });
+
+  it("still imports an old backup without check-ins or the new settings", async () => {
+    const old = { app: "gym-buddy", schemaVersion: 1, exportedAt: "2026-12-01T00:00:00.000Z", appVersion: "0.1.0", data: { settings: { id: "singleton", mascotName: "Mochi" }, sessions: [session], setLogs: [log] } };
+    await applyBackup(parseBackup(JSON.stringify(old)).backup, "replace");
+    expect(await db.sessions.count()).toBe(1);
+    expect(await getSettings()).toMatchObject({ mascotName: "Mochi", lastReviewWeek: null, checkinSkippedWeek: null });
+  });
+
+  it("drops a strange answer instead of refusing the whole file", () => {
+    const text = JSON.stringify({ app: "gym-buddy", schemaVersion: 1, exportedAt: "x", data: { sessions: [], setLogs: [], bodyCheckins: [{ id: "c", date: "2026-12-14", bodyweightKg: "abc", sleep: "10", waistCm: 80 }] } });
+    expect(parseBackup(text).backup.data.bodyCheckins).toEqual([expect.objectContaining({ id: "c", bodyweightKg: null, sleep: null, waistCm: 80 })]);
   });
 });

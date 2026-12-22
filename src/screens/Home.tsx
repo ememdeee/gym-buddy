@@ -9,6 +9,8 @@ import { Sheet } from "../components/ui";
 import { dayHistory, trainingHistory } from "../coach/history";
 import { recommendDay, weekStart, weekStreak } from "../coach/recommendDay";
 import { fullBodyFit, muscleStatus } from "../coach/volume";
+import { reviewDue } from "../coach/weekly";
+import { saveSettings } from "../db/db";
 import { DAY_LABEL, DAY_SHORT, DAY_TITLE } from "../data/routines";
 import type { DayType } from "../data/types";
 import { isIOS, isStandalone } from "../platform/install";
@@ -50,7 +52,7 @@ export function Home() {
     const tomorrow = new Date(now); // same time tomorrow
     tomorrow.setDate(tomorrow.getDate() + 1);
     const recTomorrow = doneToday.length ? recommendDay(training, tomorrow, { order: data.settings.dayPriority, resetGapDays: data.settings.resetGapDays }) : null;
-    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue, muscles: muscleStatus(training, now), fullBody: fullBodyFit(training, now) };
+    return { rec, recTomorrow, doneToday, lastByDay, thisWeek, weekDays, streak: weekStreak(hist, now), active, last, backupDue, muscles: muscleStatus(training, now), fullBody: fullBodyFit(training, now), review: reviewDue(data.sessions, data.logs, data.settings.lastReviewWeek, now) };
   }, [data, now]);
 
   if (!data || !view) return <div className="screen" />;
@@ -104,6 +106,21 @@ export function Home() {
             <button className="btn yellow grow" style={{ marginBottom: 5 }} onClick={() => go(`session/${view.active!.id}`)}>Lanjutkan</button>
             <button className="btn sm" style={{ background: "#3a3a42", color: "#fff" }} onClick={() => void finishSession(view.active!, new Date())}>Akhiri</button>
           </div>
+        </div>
+      )}
+
+      {view.review && !view.active && (
+        <div className="card row" style={{ padding: "12px 8px 12px 16px" }}>
+          <button className="row grow" style={{ border: 0, background: "none", padding: 0, textAlign: "left" }} onClick={() => go(`history/week/${view.review}`)}>
+            <Buddy mood="ready" size={48} />
+            <span className="grow">
+              <span className="bold strong" style={{ display: "block" }}>Review minggu lalu siap</span>
+              <span className="small muted">Lihat hasilmu dan satu saran dariku.</span>
+            </span>
+          </button>
+          <button className="iconbtn" aria-label="Tutup review" onClick={() => void saveSettings({ lastReviewWeek: view.review })}>
+            <Icon name="x" size={18} />
+          </button>
         </div>
       )}
 

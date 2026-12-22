@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Session, SetLog, Settings } from "./types";
+import type { BodyCheckin, Session, SetLog, Settings } from "./types";
 
 export const SCHEMA_VERSION = 1;
 
@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: Settings = {
   keepScreenOn: true,
   mascotName: "Buddy",
   lastBackupAt: null,
+  lastReviewWeek: null,
+  checkinSkippedWeek: null,
   schemaVersion: SCHEMA_VERSION,
 };
 
@@ -23,7 +25,7 @@ export class GymDB extends Dexie {
   settings!: Table<Settings, string>;
   sessions!: Table<Session, string>;
   setLogs!: Table<SetLog, string>;
-  bodyCheckins!: Table<{ id: string; date: string }, string>;
+  bodyCheckins!: Table<BodyCheckin, string>;
 
   constructor(name = "gym-buddy") {
     super(name);
@@ -75,4 +77,14 @@ export async function requestPersistence(): Promise<void> {
   } catch {
     /* ignore */
   }
+}
+
+/** One check-in per reviewed week, so the id is the week itself. */
+export const checkinId = (week: string) => `checkin-${week}`;
+
+export async function saveCheckin(week: string, answers: Pick<BodyCheckin, "bodyweightKg" | "sleep" | "protein">): Promise<void> {
+  const id = checkinId(week);
+  if (answers.bodyweightKg == null && !answers.sleep && !answers.protein) return db.bodyCheckins.delete(id);
+  const old = await db.bodyCheckins.get(id);
+  await db.bodyCheckins.put({ ...old, id, date: old?.date ?? new Date().toISOString(), ...answers });
 }

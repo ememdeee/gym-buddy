@@ -206,3 +206,23 @@ table.sets th { font-size: 12px; color: var(--sec); font-weight: 800; }
 
 /* Solid strip behind the iPhone status bar so content never scrolls under the clock */
 .app::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 30; }
+
+/* Progress charts */
+.chart { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; outline: none; border-radius: 12px; -webkit-user-select: none; user-select: none; }
+.chart:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.chart text { font-size: 11px; font-weight: 700; fill: var(--sec); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; font-weight: 800; color: var(--sec); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .key { width: 18px; height: 0; border-top: 3px solid var(--accent); border-radius: 2px; }
+.legend .key.sub { border-top: 2px dashed #8e8e97; }
+.legend .key.record { width: 11px; height: 11px; border: 2px solid var(--accent); border-radius: 50%; background: var(--yellow); }
+.list .item.plain { border-width: 0 0 1px; border-style: solid; border-color: var(--border); background: none; text-align: left; width: 100%; }
+.list .item.plain:last-child { border-bottom: 0; }
+
+/* Weekly review: sets per muscle against the target */
+.muscle { display: grid; grid-template-columns: 112px 1fr 58px; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; }
+.muscle .track { position: relative; height: 10px; border-radius: 999px; background: #e6e6e2; }
+.muscle .track > div { height: 100%; border-radius: 999px; background: #8e8e97; min-width: 0; }
+.muscle .track > div.done { background: var(--accent); }
+.muscle .track > i { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--yellow); box-shadow: 0 0 0 1px var(--strong); }
+.muscle .n { text-align: right; font-variant-numeric: tabular-nums; }
