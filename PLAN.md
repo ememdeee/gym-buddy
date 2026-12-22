@@ -240,7 +240,7 @@ Resep dan katalog latihan **tidak** ikut di-export karena sudah ada di kode app.
   3. Pilihan:
      - **Ganti semua data** (default, untuk pindah HP).
      - **Gabungkan** (data dicocokkan per ID; sesi yang sama tidak digandakan).
-  4. Sebelum mengganti, app otomatis membuat **backup data lama** dulu (bisa di-download).
+  4. Sebelum mengganti, app otomatis menyimpan **data lama** di dalam app (tanpa popup Share). Bisa ditukar kembali lewat **Kembalikan data sebelum import** di Pengaturan.
 - File dari versi skema lama otomatis dimigrasi ke versi baru.
 
 ---

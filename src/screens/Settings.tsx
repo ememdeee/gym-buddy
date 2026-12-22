@@ -6,6 +6,7 @@ import { Sheet, Switch, Toast } from "../components/ui";
 import { saveSettings } from "../db/db";
 import type { Settings } from "../db/types";
 import { APP_VERSION, applyBackup, backupFileName, buildBackup, deleteAllData, markBackedUp, parseBackup, shareOrDownload, type ParsedBackup } from "../db/backup";
+import { clearCopyBeforeImport, keepCopyBeforeImport, readCopyBeforeImport, undoImport } from "../db/undoImport";
 import { getExercise } from "../data/exercises";
 import { ROUTINES } from "../data/routines";
 import { wakeLockSupported } from "../platform/wakeLock";
@@ -21,6 +22,8 @@ export function SettingsScreen() {
   const [pending, setPending] = useState<ParsedBackup | null>(null);
   const [importMode, setImportMode] = useState<"replace" | "merge">("replace");
   const [importErr, setImportErr] = useState<string | null>(null);
+  const [oldData, setOldData] = useState(readCopyBeforeImport);
+  const [undoOpen, setUndoOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [checking, setChecking] = useState(false);
@@ -53,13 +56,25 @@ export function SettingsScreen() {
   const doImport = async () => {
     if (!pending) return;
     if (importMode === "replace" && data.sessions.length > 0) {
-      // Safety copy of the current data before replacing it.
-      const text = JSON.stringify(await buildBackup(), null, 1);
-      await shareOrDownload(backupFileName().replace("backup", "sebelum-import"), text);
+      // Safety copy of the current data before replacing it. Kept in the app, so no
+      // Share Sheet pops up; a file is only the fallback when there is no room.
+      if (!(await keepCopyBeforeImport())) {
+        const text = JSON.stringify(await buildBackup(), null, 1);
+        await shareOrDownload(backupFileName().replace("backup", "sebelum-import"), text);
+        clearCopyBeforeImport(); // an older copy would restore the wrong data
+      }
+      setOldData(readCopyBeforeImport());
     }
     await applyBackup(pending.backup, importMode);
     setPending(null);
     setMsg("Import selesai. Datamu sudah kembali.");
+  };
+
+  const doUndo = async () => {
+    const ok = await undoImport();
+    setOldData(readCopyBeforeImport());
+    setUndoOpen(false);
+    setMsg(ok ? "Data sebelum import sudah kembali." : "Belum bisa dikembalikan. Datamu sekarang tidak berubah.");
   };
 
   const swaps = Object.entries(st.exerciseSwaps).filter(([from, to]) => from !== to && ROUTINE_IDS.has(from));
@@ -78,6 +93,7 @@ export function SettingsScreen() {
           <button className="btn block yellow" onClick={doExport}><Icon name="share" size={20} />Export backup</button>
           <button className="btn block white" onClick={() => fileRef.current?.click()}><Icon name="upload" size={20} />Import dari file</button>
           <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => void onFile(e.target.files?.[0])} />
+          {oldData && <button className="btn ghost" onClick={() => setUndoOpen(true)}>Kembalikan data sebelum import</button>}
           {importErr && <div className="small bold" style={{ color: "#B42318" }}>{importErr}</div>}
         </div>
         <div className="tiny muted" style={{ marginTop: 10 }}>
@@ -198,12 +214,24 @@ export function SettingsScreen() {
           <div className="small muted">
             {importMode === "replace"
               ? data.sessions.length > 0
-                ? "Data di HP ini diganti. Sebelumnya aku buatkan file backup data lama dulu."
+                ? "Data di HP ini diganti. Data lama aku simpan dulu di app, jadi masih bisa dikembalikan dari Pengaturan."
                 : "Cocok untuk pindah HP."
               : "Sesi yang sama tidak akan digandakan."}
           </div>
           <button className="btn primary block" onClick={doImport}>Import</button>
           <button className="btn ghost" onClick={() => setPending(null)}>Batal</button>
+        </Sheet>
+      )}
+
+      {undoOpen && oldData && (
+        <Sheet onClose={() => setUndoOpen(false)}>
+          <div className="h2">Kembalikan data sebelum import?</div>
+          <div className="small">
+            Data lama berisi <b>{oldData.sessions} sesi</b> dan <b>{oldData.sets} set</b>. Data yang sekarang, termasuk latihan setelah import, akan diganti.
+          </div>
+          <div className="small muted">Berubah pikiran? Tombol yang sama bisa menukarnya kembali.</div>
+          <button className="btn primary block" onClick={doUndo}>Kembalikan</button>
+          <button className="btn ghost" onClick={() => setUndoOpen(false)}>Batal</button>
         </Sheet>
       )}
 
@@ -217,6 +245,8 @@ export function SettingsScreen() {
             disabled={deleteText.trim().toUpperCase() !== "HAPUS"}
             onClick={async () => {
               await deleteAllData();
+              clearCopyBeforeImport();
+              setOldData(null);
               setDeleteOpen(false);
               setDeleteText("");
               setMsg("Semua data sudah dihapus.");
