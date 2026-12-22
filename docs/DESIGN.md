@@ -24,7 +24,7 @@ Teks di atas kuning selalu #1E1E22. Font Nunito (500–900), angka timer `font-v
 ## Buddy
 "Mochi Kenyal": mochi abu-abu 3D yang licin dan sedikit mengilap, ikat kepala kain kuning berjahit, tangan dan kaki pendek bulat, mata manik hitam kecil. Tetap natural: tanpa bulu, tanpa pipi merah, tanpa mata berkilau berlebihan.
 
-Badan, tangan, ekor ikat kepala, barbel, dan botol adalah gambar WebP di `src/mascot/art/` (satu kanvas 700x640, jadi selalu pas saat ditumpuk). Muka digambar dengan SVG (viewBox 0 0 124 110) supaya bisa berkedip, melirik, dan berganti ekspresi. Untuk mengubah gambar, ubah `scripts/buddy-art/render.html`, buka di Chrome, lalu tekan "Simpan WebP". Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
+Badan, tangan, ekor ikat kepala, barbel, dan botol adalah gambar WebP di `src/mascot/art/` (satu kanvas 700x640, jadi selalu pas saat ditumpuk). Muka digambar dengan SVG (viewBox 0 0 124 110) supaya bisa berkedip, melirik, dan berganti ekspresi. Untuk mengubah gambar, ubah `scripts/buddy-art/render.html`, buka di Chrome, lalu tekan "Simpan WebP". Ikon app dibuat dari `scripts/buddy-art/icon.png` dan `scripts/icon.svg` dengan `npm run icons`. Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
 
 **Mood** (`<Buddy mood="..." />`, daftar lengkap di `src/mascot/moods.ts`):
 
