@@ -29,7 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,woff2,bin}"],
+        globPatterns: ["**/*.{js,css,html,png,svg,webp,woff2,bin}"],
         navigateFallback: "/gym-buddy/index.html",
       },
     }),

@@ -116,7 +116,7 @@ export function playFidget(el: HTMLElement, i: number, dir: number): void {
 export const FIDGET_COUNT = FIDGETS.length;
 
 /** The headband knot flutters after a move: follow-through. */
-export function playTails(el: SVGElement): void {
+export function playTails(el: Element): void {
   if (typeof el.animate !== "function") return;
   for (const a of el.getAnimations()) a.cancel();
   el.animate(

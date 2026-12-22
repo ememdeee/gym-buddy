@@ -9,31 +9,32 @@
 .b-loop, .b-fx, .b-pull, .b-breathe { position: absolute; inset: 0; transform-origin: 48.4% 92%; }
 .b-loop, .b-fx, .b-pull, .b-breathe { pointer-events: none; }
 
+/* Pictures: one shared 700x640 canvas that reaches a bit outside the 124x110 box */
+.buddy .art { position: absolute; left: -7.26%; top: -15.1%; width: 111.3%; height: 114.6%; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.buddy .part { opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s 0.18s; }
+.buddy .part.on { opacity: 1; visibility: visible; transition: opacity 0.18s ease; }
+.buddy.loading > * { opacity: 0; }
+
 /* Face: every expression is drawn, one of each kind is shown */
 .buddy .v { opacity: 0; transform: scaleY(0.2); transition: opacity 0.1s linear, transform 0.12s ease-in; }
 .buddy .v.on { opacity: 1; transform: none; transition: opacity 0.1s linear 0.05s, transform 0.32s cubic-bezier(0.34, 1.7, 0.5, 1) 0.05s; }
-.b-face > .v, .b-lids, .b-lids > .v { transform-origin: 60px 69px; }
-.b-mouth > .v { transform-origin: 60px 80px; }
-.b-gaze, .b-face, .b-cheeks { transition: transform 0.22s ease-out; }
+.b-face > .v, .b-lids, .b-lids > .v { transform-origin: 60px 60.5px; }
+.b-mouth > .v { transform-origin: 60px 67px; }
+.b-gaze, .b-face { transition: transform 0.22s ease-out; }
 .b-gaze { transform: translate(calc(var(--gx) * 0.55px), calc(var(--gy) * 0.55px)); }
 .b-face { transform: translate(calc(var(--gx) * 0.5px), calc(var(--gy) * 0.4px)); }
-.b-cheeks { transform: translate(calc(var(--gx) * 0.3px), calc(var(--gy) * 0.25px)); }
-.b-tails { transform-origin: 16px 52px; }
+.b-tails { transform-origin: 18.4% 42.8%; }
 
-/* Arms and paws glide to the next pose */
-.buddy .pose { transition: transform 0.4s cubic-bezier(0.34, 1.5, 0.5, 1); }
-.b-armL { transform-origin: 16% 62%; }
-.b-armR { transform-origin: 81% 62%; }
-.b-front { opacity: 0; transform: translateY(12%) scale(0.9); transition: opacity 0.15s ease, transform 0.35s cubic-bezier(0.34, 1.5, 0.5, 1); }
-.b-front.on { opacity: 1; transform: none; }
+.part.armL { transform-origin: 20.6% 63%; }
+.part.armR { transform-origin: 79.4% 63%; }
 
 /* ---- Loops ---- */
 .b-breathe { animation: b-breathe 1.9s ease-in-out infinite alternate; }
 .loop-doze .b-breathe { animation-duration: 2.8s; }
 .loop-pant .b-breathe { animation: b-pant 0.42s ease-in-out infinite alternate; }
-.loop-hop .b-breathe, .loop-dance .b-breathe, .loop-jump .b-breathe { animation: none; }
-.loop-hop .b-loop { animation: b-hop 0.95s infinite; }
-.loop-hop .b-ground { animation: b-shadow 0.95s ease-in-out infinite; }
+.loop-lift .b-breathe, .loop-dance .b-breathe, .loop-jump .b-breathe { animation: none; }
+.loop-lift .b-loop { animation: b-lift 1.9s ease-in-out infinite; }
+.part.barbell.on { animation: b-press 1.9s ease-in-out infinite; }
 .loop-dance .b-loop { animation: b-dance 1.5s infinite; }
 .loop-dance .b-ground { animation: b-shadow 0.75s ease-in-out infinite; }
 .loop-jump .b-loop { animation: b-jump 0.8s infinite; }
@@ -41,22 +42,20 @@
 .loop-doze .b-loop { animation: b-doze 5.6s ease-in-out infinite; }
 .loop-tilt .b-loop { animation: b-tilt 4.4s ease-in-out infinite; }
 .loop-puff .b-loop { animation: b-puff 2.2s ease-in-out infinite; }
-.b-ground { transform-origin: 48.4% 94.5%; }
+.b-ground { position: absolute; left: 8%; right: 11%; top: 81%; height: 20%; background: radial-gradient(closest-side, rgba(60, 52, 66, 0.42), rgba(60, 52, 66, 0.2) 55%, transparent); pointer-events: none; }
 
-.b-armR.wave { animation: b-wave 1.5s ease-in-out infinite; }
-.b-armL.pump { animation: b-pump 0.475s ease-in-out infinite alternate; }
-.b-armR.pump { animation: b-pump 0.475s ease-in-out infinite alternate-reverse; }
-.b-front.bottle { transform-origin: 78% 72%; }
-.b-front.bottle.on { animation: b-drink 6s ease-in-out 0.4s infinite; }
-.b-front.chin.on { animation: b-tap 1.6s ease-in-out 0.4s infinite; }
+.part.armR.wave.on { animation: b-wave 1.5s ease-in-out infinite; }
+.part.armL.pump.on { animation: b-pumpL 0.475s ease-in-out infinite alternate; }
+.part.armR.pump.on { animation: b-pumpR 0.475s ease-in-out infinite alternate; }
+.part.bottle { transform-origin: 77% 72%; }
+.part.bottle.on { animation: b-drink 6s ease-in-out 0.4s infinite; }
+.part.chin.on { animation: b-tap 1.6s ease-in-out 0.4s infinite; }
 
 @keyframes b-breathe { from { transform: scale(1, 1); } to { transform: scale(1.03, 0.965); } }
 @keyframes b-pant { from { transform: scale(1, 1); } to { transform: scale(1.035, 0.95); } }
-@keyframes b-hop {
-  0%, 100% { transform: translateY(0) scale(1.07, 0.92); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-  42% { transform: translateY(-9%) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
-  80% { transform: translateY(0) scale(1.01, 0.99); animation-timing-function: ease-out; }
-}
+/* Lifting: dip, push up, hold, lower */
+@keyframes b-lift { 0%, 100% { transform: scale(1.05, 0.94); } 38%, 58% { transform: scale(0.975, 1.035); } }
+@keyframes b-press { 0%, 100% { transform: translateY(1%); } 38%, 58% { transform: translateY(-4.5%); } }
 @keyframes b-dance {
   0%, 100% { transform: translate(-3%, 0) rotate(-6deg) scale(1.07, 0.92); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
   25% { transform: translate(0, -11%) rotate(0deg) scale(0.95, 1.06); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
@@ -73,8 +72,9 @@
 @keyframes b-tilt { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 @keyframes b-puff { 0%, 100% { transform: scale(1, 1); } 35%, 60% { transform: scale(1.045, 1.055); } 78% { transform: scale(1.01, 0.985); } }
 @keyframes b-wave { 0%, 60%, 100% { transform: rotate(0deg); } 12%, 36% { transform: rotate(-16deg); } 24%, 48% { transform: rotate(14deg); } }
-@keyframes b-pump { from { transform: translateY(4%); } to { transform: translateY(-7%); } }
-@keyframes b-drink { 0%, 38%, 86%, 100% { transform: none; } 48%, 76% { transform: translate(-15%, 5%) rotate(-52deg); } 55%, 69% { transform: translate(-15%, 3%) rotate(-62deg); } 62% { transform: translate(-15%, 4%) rotate(-56deg); } }
+@keyframes b-pumpL { from { transform: rotate(-6deg); } to { transform: rotate(30deg); } }
+@keyframes b-pumpR { from { transform: rotate(6deg); } to { transform: rotate(-30deg); } }
+@keyframes b-drink { 0%, 38%, 86%, 100% { transform: none; } 48%, 76% { transform: translate(-13%, 0) rotate(-48deg); } 55%, 69% { transform: translate(-13%, -2%) rotate(-58deg); } 62% { transform: translate(-13%, -1%) rotate(-52deg); } }
 @keyframes b-tap { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-3%); } 90% { transform: translateY(0.5%); } }
 
 /* ---- Effects around Buddy ---- */
