@@ -11,8 +11,8 @@ import { BONES, bindPose, boneAt, skinMatrices, solve } from "../src/demos/skele
 const STEPS = Array.from({ length: 11 }, (_, i) => i / 10);
 
 describe("movement demos", () => {
-  it("only exist for known exercises", () => {
-    for (const id of Object.keys(DEMOS)) expect(EXERCISES[id], id).toBeTruthy();
+  it("every exercise has a demo, and every demo an exercise", () => {
+    expect(Object.keys(DEMOS).sort()).toEqual(Object.keys(EXERCISES).sort());
   });
 
   it.each(Object.keys(DEMOS))("%s: a body can really do this", (id) => {

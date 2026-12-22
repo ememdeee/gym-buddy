@@ -11,7 +11,7 @@ export interface Frame { pose: Solved; parts: Part[]; primary: Muscle[]; seconda
 
 const TONES: Record<Tone, V3> = {
   steel: [0.74, 0.74, 0.78], dark: [0.36, 0.36, 0.41], pad: [0.33, 0.33, 0.38], frame: [0.86, 0.86, 0.88],
-  rubber: [0.24, 0.24, 0.28], cable: [0.3, 0.3, 0.34], band: [0.55, 0.55, 0.6], stack: [0.62, 0.62, 0.67],
+  rubber: [0.24, 0.24, 0.28], cable: [0.3, 0.3, 0.34], band: [0.36, 0.36, 0.41], stack: [0.62, 0.62, 0.67],
 };
 const FOV = 20;
 
