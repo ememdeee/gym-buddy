@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlan, estimateMinutes, repHint, warmupsFor, weightHint } from "../src/coach/plan";
+import { buildPlan, estimateMinutes, makePlanItem, repHint, warmupsFor, weightHint } from "../src/coach/plan";
 import { computeState } from "../src/coach/progression";
 import { getExercise } from "../src/data/exercises";
 
@@ -43,14 +43,14 @@ describe("labels and rep hints", () => {
   it("says what to enter for a barbell and never rewrites a below-bar number", () => {
     expect(weightHint(null, bench)).toContain("bar (20 kg)");
     expect(weightHint(40, bench)).toContain("pelat 10 kg di tiap sisi");
-    expect(weightHint(12.5, bench)).toContain("di bawah bar");
+    expect(weightHint(12.5, bench)).toContain("lebih ringan dari bar");
     expect(weightHint(12.5, getExercise("hammer-curl"))).toBeNull();
     expect(warmupsFor([[0.5, 8]], 12.5, bench)).toEqual([]);
   });
 
   it("prefill converts the reps when the weight changed", () => {
     const st = computeState([{ sessionId: "a", date: now.toISOString(), sets: [{ setIndex: 1, weightKg: 50, reps: 9, rir: "1-2", pain: false, targetRepMin: 6, targetRepMax: 10 }] }], bench);
-    const it0 = buildPlan("push", "normal", settings, { "barbell-bench-press": st }, now)[0];
+    const it0 = makePlanItem("barbell-bench-press", { routineExerciseId: "barbell-bench-press", alternatives: [], sets: 3, repMin: 6, repMax: 10, restSec: 150 }, { "barbell-bench-press": st }, now);
     expect(repHint(st, it0, 1)).toMatchObject({ reps: 9, goal: expect.stringContaining("Coba 10") });
     expect(repHint(st, { ...it0, currentKg: 55 }, 1).reps).toBe(5);
     expect(repHint(st, { ...it0, currentKg: 15 }, 1).reps).toBe(6); // nonsense estimate -> bottom of the range

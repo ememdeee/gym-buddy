@@ -113,7 +113,7 @@ export function weightHint(kg: number | null, ex: Exercise): string | null {
   if (ex.equipment === "ezbar") return "Isi beban total: bar + semua pelat.";
   const bar = ex.barWeightKg;
   if (bar == null) return null;
-  if (kg != null && belowBar(kg, ex)) return `${fmtKg(kg)} kg di bawah bar standar (${fmtKg(bar)} kg). Kalau itu cuma pelatnya, tambahkan berat bar. Kalau bar-mu memang lebih ringan, biarkan saja.`;
+  if (kg != null && belowBar(kg, ex)) return `${fmtKg(kg)} kg lebih ringan dari bar standar (${fmtKg(bar)} kg). Pakai alat lain, misalnya dumbbell? Tekan Ganti dulu. Kalau bar-mu memang ringan, biarkan saja.`;
   if (kg === bar) return `Beban total: bar ${fmtKg(bar)} kg tanpa pelat.`;
   if (kg != null) return `Beban total: bar ${fmtKg(bar)} kg + pelat ${fmtKg((kg - bar) / 2)} kg di tiap sisi.`;
   return `Isi beban total: bar (${fmtKg(bar)} kg) + semua pelat.`;
@@ -134,7 +134,7 @@ export function repHint(state: ExerciseState | null | undefined, it: PlanItem, s
     return { reps: from.reps, source: "Terisi dari sesi lalu", goal };
   }
   const p = predictReps(from.weightKg, from.reps, it.currentKg, ex);
-  // Far apart (or plates only vs total): an estimate would be nonsense.
+  // Far apart, or one side below the bar: an estimate would be nonsense.
   if (p == null || p < 1 || p > 30 || belowBar(from.weightKg, ex) !== belowBar(it.currentKg, ex)) return fallback;
   const reps = Math.floor(p);
   return { reps, source: "Perkiraan, karena bebannya beda", goal: last ? `Beban beda dari sesi lalu, perkiraan sekitar ${reps} rep.` : undefined };

@@ -67,7 +67,7 @@ export function predictReps(fromKg: number, reps: number, toKg: number, ex: Exer
   return Math.round(3000 * (e1rm(fromKg, reps) / toKg - 1)) / 100;
 }
 
-/** Below an empty bar: plates only, or a lighter bar. We cannot know which, so never compare it. */
+/** Below an empty bar: another exercise, a lighter bar or a typo. We cannot know which, so never compare it. */
 export function belowBar(weightKg: number, ex: Exercise): boolean {
   return ex.barWeightKg != null && weightKg < ex.barWeightKg;
 }

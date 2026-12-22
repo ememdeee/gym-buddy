@@ -185,6 +185,14 @@ describe("next session: rep estimate and evidence", () => {
     expect(computeState([mixed(1, [[20, 10, "1-2"], [20, 10, "0"]], 6, 10)], bench)!.nextWeightKg).toBe(20);
   });
 
+  it("dumbbell bench: 2.5 kg per hand is a big step, so reps come first", () => {
+    const db = getExercise("dumbbell-bench-press");
+    const s = computeState([mixed(1, [[14, 10, "1-2"], [14, 10, "0"]], 6, 10)], db)!;
+    expect(s.nextWeightKg).toBe(14);
+    expect(s.reason).toContain("Kejar 13 rep");
+    expect(computeState([mixed(1, [[14, 13, "1-2"], [14, 13, "0"]], 6, 13)], db)!.nextWeightKg).toBe(16.5);
+  });
+
   it("big unavoidable jump: goes up with a realistic lower target, not counted as failing", () => {
     const h = [session(1, 9, [20, 20, 20], "0", 12, 20)];
     let s = computeState(h, lateral)!;
