@@ -22,7 +22,30 @@
 Teks di atas kuning selalu #1E1E22. Font Nunito (500–900), angka timer `font-variant-numeric: tabular-nums`. Radius 16–30px. Tombol utama tinggi 60–68px.
 
 ## Buddy
-SVG per ekspresi di `buddy/`: wave (Home, catat set), ready (pratinjau), cheer (set berjalan), rest (istirahat, minum botol), celebrate (ringkasan). viewBox 0 0 124 110. Badan gradasi radial #FAFAFB → #D6D6DC → #A4A4AE, garis #2B2B31, ikat kepala gradasi kuning dengan garis putus putih. Animasi CSS: breathe (badan), wave (lengan), pump (lengan cheer), twinkle (bintang); semua dimatikan saat prefers-reduced-motion.
+Mochi abu-abu, viewBox 0 0 124 110. Badan gradasi radial #FAFAFB → #D6D6DC → #A4A4AE, garis #2B2B31, ikat kepala gradasi kuning dengan garis putus putih. Kode: `src/components/Buddy.tsx` (gambar dan sentuhan), `src/mascot/` (mood, gerakan, reaksi latihan), `src/coach/messages.ts` (bank kalimat).
+
+**Mood** (`<Buddy mood="..." />`, daftar lengkap di `src/mascot/moods.ts`):
+
+| Mood | Dipakai untuk |
+|---|---|
+| wave | menyapa di Home, set bagus, latihan beres |
+| idle, soft | menunggu; soft untuk set berat dan akhir sesi (tenang, tidak heboh) |
+| thinking | menunggu sisa rep diisi, mengecek update, timer set lupa dihentikan |
+| ready | pratinjau, pemanasan, sebelum set, 8 detik terakhir istirahat |
+| cheer | set berjalan, beban naik |
+| rest | istirahat, minum botol |
+| alert | istirahat habis |
+| proud | set kuat |
+| tired | sisa rep 0 |
+| celebrate | rekor baru dan ringkasan, dengan konfeti |
+| sleepy | sudah 5 hari atau lebih tidak latihan |
+| worried | nyeri. Tidak ada kalimat lucu, ketukan hanya dibalas anggukan |
+
+**Main langsung:** ketuk (geli, lompat, atau miring menjauh dari jari), ketuk 3x (salto), 7x (pusing), tahan (gepeng dan hati), tarik ke samping (melar lalu memantul). Mata mengikuti jari di seluruh layar.
+
+**Aturan gerak:** squash and stretch dengan tumpuan di kaki. Gerakan yang terus berulang hanya memakai transform/opacity pada layer utuh, berhenti saat layar tersembunyi, dan mati semua saat prefers-reduced-motion (ekspresi tetap berganti).
+
+**Aturan kalimat:** paling panjang 58 huruf, harus benar menurut data, tidak memberi saran latihan (itu tugas coach), tidak bercanda soal nyeri. Satu kalimat baru muncul lagi setelah semua kalimat di situasi itu terpakai (diingat di localStorage `gym-buddy:lines`). Tinggi balon tetap, jadi tombol tidak bergeser.
 
 ## Layar (screens/)
 - Home.dc.html — Buddy besar + balon chat, 3 tombol Push/Pull/Leg (rekomendasi gelap + badge kuning), tombol Mulai, strip Minggu ini, tab bar Home/Riwayat/Pengaturan.
