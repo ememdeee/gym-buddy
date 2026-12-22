@@ -102,6 +102,37 @@ describe("app smoke test", () => {
     expect(screen.getByText("1/10")).toBeTruthy();
   });
 
+  it("deload: Home offers it, Preview is light, and it can be stopped", async () => {
+    await Promise.all([db.sessions.clear(), db.setLogs.clear(), db.settings.clear()]);
+    // 7 weeks, every 3 days, last session 2 days ago (synthetic).
+    for (let i = 0; i < 17; i++) {
+      const t = new Date(Date.now() - (2 + i * 3) * 86_400_000).toISOString();
+      await db.sessions.put({
+        id: `w${i}`, dayType: "push", recommendedDayType: "push", routineVersion: 4, status: "completed", mode: "normal",
+        startedAt: t, endedAt: t, plan: [], currentStep: { itemIdx: 0, setNo: 1, warmupIdx: 0, phase: "summary" },
+      });
+    }
+    window.location.hash = "";
+    render(<App />);
+    await click(/Oke, deload/);
+    await screen.findByText(/Set dan beban sudah aku kurangi/);
+    expect(screen.queryByText(/Oke, deload/)).toBeNull();
+    cleanup();
+    window.location.hash = "#/preview/push";
+    render(<App />);
+    await screen.findByText("Minggu ringan");
+    await click(/Mulai Latihan/);
+    await waitFor(async () => expect((await db.sessions.where("status").equals("in_progress").first())?.deload).toBe(true));
+    await db.sessions.where("status").equals("in_progress").delete();
+    cleanup();
+    window.location.hash = "";
+    render(<App />);
+    await click(/^Akhiri$/);
+    await screen.findByText(/Mau latihan apa hari ini|Latihan berikutnya/);
+    await waitFor(() => expect(screen.queryByText(/Set dan beban sudah aku kurangi/)).toBeNull());
+    expect(screen.queryByText(/Oke, deload/)).toBeNull();
+  });
+
   it("opens history and settings", async () => {
     window.location.hash = "#/history";
     render(<App />);

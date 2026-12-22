@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { shortDate } from "../app/format";
 import { go } from "../app/router";
 import { useAppData } from "../app/useData";
+import { deloadStatus } from "../coach/deload";
 import { dayHistory } from "../coach/history";
 import { fmtKg } from "../coach/progression";
 import { addWeeks, weekFromKey, weekKey, weeklyReview, type WeeklyReview } from "../coach/weekly";
@@ -47,7 +48,7 @@ export function WeekReview({ week }: { week?: string }) {
     const hist = dayHistory(data.sessions, data.logs);
     const first = hist.length ? weekStart(new Date(Math.min(...hist.map((h) => h.at.getTime())))) : thisWeek;
     const checkin = data.checkins.find((c) => c.id === checkinId(key)) ?? null;
-    const r = weeklyReview(data.sessions, data.logs, start, now, checkin);
+    const r = weeklyReview(data.sessions, data.logs, start, now, checkin, undefined, deloadStatus(data.sessions, data.logs, data.settings, now));
     return { r, first, checkin };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, key]);

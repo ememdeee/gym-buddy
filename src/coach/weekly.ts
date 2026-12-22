@@ -29,7 +29,7 @@ export interface WeekGain {
 }
 
 export interface WeekTip {
-  kind: "empty" | "pain" | "sessions" | "volume" | "sleep" | "protein" | "stuck" | "keep";
+  kind: "empty" | "pain" | "sessions" | "volume" | "sleep" | "protein" | "stuck" | "deload" | "keep";
   text: string;
 }
 
@@ -111,12 +111,17 @@ function bestExtraDay(muscles: MuscleWeek[]): { day: DayType; low: MuscleWeek } 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const num = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
-function pickTip(r: Omit<WeeklyReview, "tip">, checkin: BodyCheckin | null): WeekTip {
+function pickTip(r: Omit<WeeklyReview, "tip">, checkin: BodyCheckin | null, deload: "active" | "offered" | "done" | null): WeekTip {
   const name = (id: string) => EXERCISES[id]?.name ?? id;
   if (r.pain.length) {
     return { kind: "pain", text: `Ada nyeri di ${name(r.pain[0])}. Minggu ini pakai beban lebih ringan atau ganti alatnya. Kalau masih nyeri juga, stop dulu dan periksa ke dokter atau fisioterapis.` };
   }
+  if (deload === "active") return { kind: "deload", text: "Kamu lagi di minggu ringan. Set memang lebih sedikit, jadi nggak perlu nambah sesi atau beban dulu." };
+  if (deload === "offered") return { kind: "deload", text: "Sudah waktunya minggu ringan. Cek tawaranku di Home, ya." };
   if (!r.sessions.length) return { kind: "empty", text: "Nggak apa-apa, minggu baru mulai dari nol lagi. Targetnya satu sesi dulu, yang penting jalan." };
+
+  // Few sets on purpose, so no "add a session" about that week.
+  if (deload === "done") return { kind: "deload", text: "Minggu ringan selesai. Sekarang balik ke set dan beban biasa." };
 
   const extra = bestExtraDay(r.muscles);
   if (extra && r.sessions.length < 5) {
@@ -143,6 +148,7 @@ export function weeklyReview(
   now: Date,
   checkin: BodyCheckin | null = null,
   muscles: MuscleWeek[] = weekMuscles(sessions, logs, start),
+  deload: "active" | "offered" | null = null,
 ): WeeklyReview {
   const end = addWeeks(start, 1);
   const inWeek = (iso: string) => {
@@ -182,6 +188,10 @@ export function weeklyReview(
     if (isStuck(upTo)) stuck.push(exerciseId);
   }
 
+  // Light sessions are not in the progress above, but pain there still matters.
+  const light = new Set(finished.filter((s) => s.deload).map((s) => s.id));
+  for (const l of logs) if (l.pain && !l.isWarmup && light.has(l.sessionId) && !pain.includes(l.exerciseId)) pain.push(l.exerciseId);
+
   const base = {
     start,
     end,
@@ -197,5 +207,5 @@ export function weeklyReview(
     firstWeek: valid.length > 0 && valid[0].at >= start,
     stuckKnown,
   };
-  return { ...base, tip: base.running ? null : pickTip(base, checkin) };
+  return { ...base, tip: base.running ? null : pickTip(base, checkin, deload ?? (light.size ? "done" : null)) };
 }

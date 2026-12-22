@@ -44,6 +44,7 @@ function scoreOf(s: WorkSet, metric: ProgressMetric): number {
 
 export function buildProgress(history: ExerciseSessionLog[], ex: Exercise): Progress {
   const sorted = history
+    .filter((h) => !h.deload)
     .map((h) => ({ ...h, sets: h.sets.filter((s) => s.reps > 0 || s.pain) }))
     .filter((h) => h.sets.length > 0)
     .sort((a, b) => a.date.localeCompare(b.date));

@@ -3,6 +3,7 @@ import type { Session, SessionSummary, SetLog } from "../db/types";
 import { belowBar, e1rm } from "./progression";
 import type { StateMap } from "./plan";
 
+/** A deload session never shows records or "beban naik": it is light on purpose and changes nothing. */
 export function buildSummary(session: Session, sessionLogs: SetLog[], before: StateMap, after: StateMap, endedAt: Date): SessionSummary {
   const work = sessionLogs.filter((l) => !l.isWarmup && (l.reps > 0 || l.pain));
   const volumeKg = work.reduce((v, l) => v + l.weightKg * l.reps * (EXERCISES[l.exerciseId]?.weightMode === "perHand" ? 2 : 1), 0);
@@ -10,7 +11,7 @@ export function buildSummary(session: Session, sessionLogs: SetLog[], before: St
 
   const prs: SessionSummary["prs"] = [];
   const increases: SessionSummary["increases"] = [];
-  const ids = [...new Set(work.map((l) => l.exerciseId))];
+  const ids = session.deload ? [] : [...new Set(work.map((l) => l.exerciseId))];
   for (const id of ids) {
     const ex = EXERCISES[id];
     if (!ex) continue;

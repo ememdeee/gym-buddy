@@ -60,6 +60,7 @@ export function SessionDetail({ id }: { id: string }) {
           {longDate(new Date(s.startedAt))}
           {s.status === "abandoned" ? " · diakhiri lebih awal" : ""}
           {s.mode === "short" ? " · waktu mepet" : ""}
+          {s.deload ? " · minggu ringan" : ""}
         </div>
       </div>
       {s.summary && (
