@@ -18,6 +18,7 @@ import { finishSession, loadAll } from "../session/actions";
 import * as E from "../session/engine";
 import { ding, setSoundEnabled, tick, unlockAudio } from "../platform/audio";
 import { keepScreenOn } from "../platform/wakeLock";
+import { DemoButton, DemoCard } from "../demos";
 
 const CHEERS = ["Fokus teknik, napas teratur. Gas!", "Ayo! Pelan turun, kuat naik!", "Kamu pasti bisa!", "Satu rep lagi, satu rep lagi!", "Kontrol gerakannya, mantap!"];
 
@@ -246,6 +247,7 @@ export function SessionScreen({ id }: { id: string }) {
         <div className="center">
           <div className="h2 tabnum">{w ? weightLabel(w.weightKg, ex) : weightLabel(it.currentKg, ex)}</div>
           <div className="small bold muted">target {w ? w.reps : `${it.repMin}–${E.targetRepMax(it, it.currentKg)}`} rep</div>
+          <DemoButton exerciseId={ex.id} />
         </div>
         <div className="grow" />
         <div className="row">
@@ -323,6 +325,7 @@ export function SessionScreen({ id }: { id: string }) {
                   : `Set ${s.currentStep.setNo} dari ${it.sets} · ${weightLabel(it.currentKg, ex)} · ${it.repMin}–${E.targetRepMax(it, it.currentKg)} rep`}
             </div>
           </div>
+          <DemoButton exerciseId={nextEx.id} />
         </div>
         {sug ? (
           <div className="card tip col">
@@ -465,7 +468,6 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
   const it = E.currentItem(s);
   const ex = getExercise(it.exerciseId);
   const muscles = ex.primaryMuscles.map((m) => MUSCLE_LABEL[m]).join(", ");
-  const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} proper form`)}`;
   const firstTime = it.trend === "new";
   return (
     <>
@@ -484,10 +486,7 @@ function IntroView({ s, onWeight, onReady, onSwap, onSkip }: { s: Session; onWei
           )}
         </div>
         <div className="small">{ex.description}</div>
-        <a className="row small bold" href={video} target="_blank" rel="noreferrer" style={{ color: "var(--strong)" }}>
-          <Icon name="video" size={18} />
-          Lihat contoh gerakan (butuh internet)
-        </a>
+        <DemoCard exerciseId={ex.id} />
       </div>
 
       <div className="card col">
